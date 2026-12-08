@@ -81,7 +81,7 @@ def emag_match(req: EmagMatchRequest, authorization: str | None = Header(default
 
 @app.get("/health")
 def health(authorization: str | None = Header(default=None)):
-    auth(authorization); return {"ok":True,"tasks":len(TASKS),"cost_sync_version":1,"stock_sync_version":2,"stock_sync_review_guard_version":2,"reports_version":1,"import_version":5,"order_skus_version":1,"image_jobs_version":2,"image_jobs_vendor_filter":True,"image_jobs_diagnostics_version":1,"image_jobs_statuses":["ACTIVE","DRAFT","ARCHIVED"],"ai_available":{"claude":bool(os.environ.get("ANTHROPIC_API_KEY")),"openai":bool(os.environ.get("OPENAI_API_KEY"))},"time":datetime.now().astimezone().isoformat(timespec="seconds")}
+    auth(authorization); return {"ok":True,"tasks":len(TASKS),"cost_sync_version":1,"stock_sync_version":2,"stock_sync_review_guard_version":2,"reports_version":1,"import_version":5,"order_skus_version":1,"carton_report_version":1,"image_jobs_version":2,"image_jobs_vendor_filter":True,"image_jobs_diagnostics_version":1,"image_jobs_statuses":["ACTIVE","DRAFT","ARCHIVED"],"ai_available":{"claude":bool(os.environ.get("ANTHROPIC_API_KEY")),"openai":bool(os.environ.get("OPENAI_API_KEY"))},"time":datetime.now().astimezone().isoformat(timespec="seconds")}
 
 @app.get("/jobs")
 def jobs(authorization: str | None = Header(default=None)):
@@ -100,6 +100,7 @@ def run_job(req:RunRequest, authorization: str | None = Header(default=None)):
     if req.task not in TASKS: raise HTTPException(400,"Unknown task")
     if req.repair_product_ids and (req.task!='import_products.py' or any(not __import__('re').fullmatch(r'gid://shopify/Product/[0-9]+',i) for i in req.repair_product_ids)):raise HTTPException(400,'Невалидни продуктови ID за обновяване')
     meta=TASKS[req.task]
+    if req.task=="export_carton_quantities.py": req.mode="dry"
     if req.task=="import_products.py" and (req.mode=="real" or req.ai_preview):
         provider=req.ai_provider if req.ai_provider!="auto" else os.environ.get("PRODUCT_AI_PROVIDER","claude").lower()
         if provider=="auto":provider="claude" if os.environ.get("ANTHROPIC_API_KEY") else "openai"
