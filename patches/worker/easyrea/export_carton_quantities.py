@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-FIELDS = ('sku', 'brand', 'title', 'units_per_carton', 'status', 'source_field')
+FIELDS = ('sku', 'brand', 'title', 'units_per_carton', 'carton_5_plus', 'status', 'source_field')
 
 
 def carton_quantity(value):
@@ -47,11 +47,13 @@ def report_rows(catalog, barcode_conflicts, quantities, invalid):
             status = 'REVIEW_MISSING'
         else:
             status = 'CONFIRMED'
+        units = next(iter(values)) if status == 'CONFIRMED' else None
         yield {
             'sku': safe_cell(code),
             'brand': safe_cell(product.get('marque')),
             'title': safe_cell(product.get('libelle')),
-            'units_per_carton': next(iter(values)) if status == 'CONFIRMED' else '',
+            'units_per_carton': units if units is not None else '',
+            'carton_5_plus': ('YES' if units >= 5 else 'NO') if units is not None else '',
             'status': status,
             'source_field': 'conditionnement' if status == 'CONFIRMED' else '',
         }

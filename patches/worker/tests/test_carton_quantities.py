@@ -38,6 +38,8 @@ class CartonReportTests(unittest.TestCase):
             with path.open(encoding='utf-8-sig') as f:
                 out = {r['sku']: r for r in csv.DictReader(f)}
         self.assertEqual(out['0001']['units_per_carton'], '6')
+        self.assertEqual(out['0001']['carton_5_plus'], 'YES')
+        self.assertEqual(out['Z']['carton_5_plus'], '')
         self.assertEqual(out['0001']['title'], 'Купа')
         self.assertEqual(out['A']['title'], "'=1+2")
         self.assertEqual(out['A']['units_per_carton'], '1')
@@ -81,4 +83,11 @@ class CartonReportTests(unittest.TestCase):
                 rows = list(csv.DictReader(file))
         self.assertEqual([r['status'] for r in rows], ['REVIEW_CONFLICT', 'CONFIRMED'])
         self.assertEqual(rows[1]['units_per_carton'], '4')
+        self.assertEqual(rows[1]['carton_5_plus'], 'NO')
+
         self.assertEqual([call.kwargs['json']['page'] for call in session.post.call_args_list], [1, 2, 3])
+
+    def test_exact_threshold(self):
+        from export_carton_quantities import report_rows
+        rows = list(report_rows({'A': {}, 'B': {}}, set(), {'A': {4}, 'B': {5}}, set()))
+        self.assertEqual([x['carton_5_plus'] for x in rows], ['NO', 'YES'])
