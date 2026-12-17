@@ -283,6 +283,7 @@ class Shopify:
             nodes {
               sku id inventoryPolicy inventoryQuantity
               inventoryItem { tracked }
+              delivery: metafield(namespace: "custom", key: "delivery_status") { value }
               metafield(namespace: "custom", key: "expected_arrival") { value }
               product {
                 id status vendor tags templateSuffix variantsCount { count }
@@ -304,6 +305,7 @@ class Shopify:
                     "product_tags": prod.get("tags") or [],
                     "inventory_policy": n["inventoryPolicy"],
                     "template_suffix": prod.get("templateSuffix") or "",
+                    "delivery_status": (n.get("delivery") or {}).get("value"),
                     "variant_date": (n.get("metafield") or {}).get("value"),
                     "product_date": (prod.get("metafield") or {}).get("value"),
                     "variant_count": (prod.get("variantsCount") or {}).get("count"),
@@ -478,6 +480,30 @@ def storefront_button_state(v, d):
     return "ADD_TO_CART"
 
 
+def sync_delivery_statuses(sh, rows, dry_run):
+    """Report differences in preview. Only sync metadata for successful decisions."""
+    if dry_run:
+        return 0
+    changes = [r for r in rows if r["target_delivery_status"] != r["current_delivery_status"]
+               and r["applied"] in ("review", "applied")]
+    query = """mutation DeliveryStatus($m: [MetafieldsSetInput!]!) {
+      metafieldsSet(metafields: $m) { userErrors { field message } }
+    }"""
+    failed = 0
+    for start in range(0, len(changes), 25):
+        chunk = changes[start:start + 25]
+        values = [{"ownerId": r["variant_id"], "namespace": META_NAMESPACE,
+                   "key": "delivery_status", "type": "single_line_text_field",
+                   "value": r["target_delivery_status"]} for r in chunk]
+        try:
+            sh.mutation(query, {"m": values}, "metafieldsSet")
+        except Exception as exc:
+            failed += len(chunk)
+            for r in chunk:
+                r["applied"] += f" / ERROR delivery_status: {exc}"
+    return failed
+
+
 def main():
     runtime.require_env("EASYREA_LOGIN", "EASYREA_PASSWORD", "SHOPIFY_STORE", "SHOPIFY_CLIENT_ID", "SHOPIFY_CLIENT_SECRET")
     runtime.print_mode_banner("Easyrea → Shopify · наличности и дати", DRY_RUN)
@@ -537,6 +563,8 @@ def main():
                     errors += 1
             rows.append({
                 "sku": v["sku"], "variant_id": v["variant_id"], "product_id": product_id,
+                "current_delivery_status": v.get("delivery_status") or "",
+                "target_delivery_status": d.action,
                 "supplier_status": rec.get("idTypeDispo") if rec else "MISSING",
                 "action": d.action, "quantity_preserved": v["quantity"],
                 "expected_button_state": storefront_button_state(v, d),
@@ -567,6 +595,7 @@ def main():
                 errors += 1
                 for row in rows[-len(entries):]:
                     row["product_status_action"] = f"ERROR: {e}"
+    errors += sync_delivery_statuses(sh, rows, DRY_RUN)
     with open(REPORT_FILE, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
