@@ -8,6 +8,7 @@ export async function proxy(request: NextRequest) {
   const publicFeedPaths = [
     "/feeds/emag/BG.xml",
     "/feeds/emag/current-bg.xml",
+    "/feeds/emag/listings-bg.xml",
     "/feeds/google/BG.xml",
     "/feeds/google/BG-comparison.json",
     "/feeds/favi/GR-preview.xml",
