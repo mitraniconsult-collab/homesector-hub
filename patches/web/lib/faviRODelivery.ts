@@ -1,3 +1,4 @@
+import { auditedPreview, needsStatusCheck } from "./faviStatusPreview";
 import { get } from "@vercel/blob";
 
 const prefix = "feeds/favi-ro/";
@@ -39,13 +40,16 @@ export async function serveFaviRoPreview(request: Request, kind: "xml" | "report
       "X-Feed-Purpose": "partial_preview", "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex",
     };
-    if (request.headers.get("if-none-match") === etag) {
+    if (!needsStatusCheck(manifest.sha256) && request.headers.get("if-none-match") === etag) {
       return new Response(null, { status: 304, headers });
     }
     const path = kind === "xml" ? manifest.xml_pathname : manifest.report_pathname;
     const blob = await get(path, { access: "private", headers: { "Accept-Encoding": "identity" } });
     if (!blob || blob.statusCode !== 200) {
       return Response.json({ error: "Romanian preview snapshot is unavailable" }, { status: 503 });
+    }
+    if (needsStatusCheck(manifest.sha256)) {
+      return await auditedPreview(request, kind, manifest, headers, blob.stream);
     }
     if (kind === "xml") headers["Content-Length"] = String(manifest.bytes);
     return new Response(blob.stream, { headers });
