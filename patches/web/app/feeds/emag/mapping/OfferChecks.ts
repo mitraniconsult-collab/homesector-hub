@@ -47,7 +47,7 @@ export function offerXml(rows:Row[],zero:boolean){
    if(zero ? r.target!==0||!["empty","offline"].includes(r.reason) :
        r.reason!=="ready"||!parity(r.gross,r.net)||!Number.isSafeInteger(r.available)||Number(r.available)<=0)throw Error("wrong group");
    const fields:Record<string,string>={vendor_ext_id:r.offer,part_number_key:r.pnk,part_number:r.code,ean:r.ean};
-   if(!zero)fields.sale_price=r.net!;
+   if(!zero){fields.price_gross_eur=r.gross!;fields.sale_price=r.net!;}
    fields.stock=zero?"0":String(r.available);
    return "<offer>"+Object.entries(fields).map(([k,v])=>"<"+k+">"+escape(v)+"</"+k+">").join("")+"</offer>";
  });
