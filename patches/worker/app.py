@@ -196,3 +196,20 @@ def image_job_control(action: str, authorization: str | None = Header(default=No
 def image_job_report(authorization: str | None = Header(default=None)):
     auth(authorization)
     return Response(IMAGE_JOBS.report(),media_type="text/csv",headers={"Content-Disposition":"attachment; filename=product-images.csv"})
+
+
+class FaviVariants(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=25000)
+
+
+@app.post("/favi/variant-status")
+def favi_variant_status(req: FaviVariants, authorization: str | None = Header(default=None)):
+    auth(authorization)
+    import re
+    from favi_status import get_status
+    if any(not re.fullmatch(r'[0-9]{1,20}', v) for v in req.ids):
+        raise HTTPException(400, 'Invalid variant ID')
+    try:
+        return get_status(config_from_env(), req.ids)
+    except Exception:
+        raise HTTPException(503, 'Shopify status unavailable')
