@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     if (!saved || saved.statusCode !== 200) return Response.json({ imported: false });
     const value = await new Response(saved.stream).json();
     if (new URL(request.url).searchParams.get("details") === "1")
-      return Response.json({ imported: true, offers: value.offers }, { headers: { "Cache-Control": "private, no-store" } });
+      return Response.json({ imported: true, uploadedAt: value.uploadedAt, offers: value.offers }, { headers: { "Cache-Control": "private, no-store" } });
     return Response.json({ imported: true, uploadedAt: value.uploadedAt, count: value.offers.length,
       active: value.offers.filter((offer: Offer) => offer.status === "1").length,
       examples: value.offers.slice(0, 8) }, { headers: { "Cache-Control": "private, no-store" } });
@@ -59,3 +59,4 @@ export async function POST(request: Request) {
     return Response.json({ error: "Неуспешен импорт. Ако файлът е валиден, проверете настройката на Blob хранилището." }, { status: 503 });
   }
 }
+
