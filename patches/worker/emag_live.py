@@ -10,7 +10,7 @@ QUERY = """query LiveBG($search:String!,$loc:ID!){
  productVariants(first:100,query:$search){
  pageInfo{hasNextPage}
  nodes{id sku barcode price taxable
- inventoryItem{tracked inventoryLevel(locationId:$loc){quantities(names:["available"]){quantity}}}
+ inventoryItem{tracked unitCost{currencyCode amount} inventoryLevel(locationId:$loc){quantities(names:["available"]){quantity}}}
  product{status onlineStoreUrl title}}}}"""
 
 
@@ -35,7 +35,9 @@ def extract(data, batch):
         status = p['status']
         if status not in ('ACTIVE', 'ARCHIVED', 'DRAFT', 'UNLISTED'):
             raise ValueError('status')
-        yield dict(ean=v['barcode'], variant=v['id'].split('/')[-1], sku=v['sku'],
+        cost = item.get('unitCost') or {}
+        yield dict(cost=cost.get('amount') if cost.get('currencyCode') == 'EUR' else None,
+                   ean=v['barcode'], variant=v['id'].split('/')[-1], sku=v['sku'],
                    title=p['title'], gross=v['price'], taxable=v['taxable'],
                    status=status, online=bool(p['onlineStoreUrl']), qty=qty)
 
