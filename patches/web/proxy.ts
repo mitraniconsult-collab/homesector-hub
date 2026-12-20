@@ -7,6 +7,7 @@ export async function proxy(request: NextRequest) {
   // Keep the Feeds dashboard and all other Hub routes behind the session.
   const publicFeedPaths = [
     "/feeds/emag/BG.xml",
+    "/feeds/emag/trial-bg.xml",
     "/feeds/google/BG.xml",
     "/feeds/google/BG-comparison.json",
     "/feeds/favi/GR-preview.xml",
