@@ -1,4 +1,4 @@
-import { auditedPreview, needsStatusCheck } from "./faviStatusPreview";
+import { auditedPreview } from "./faviStatusPreview";
 import { get } from "@vercel/blob";
 
 const prefix = "feeds/favi-gr/";
@@ -40,22 +40,17 @@ export async function serveFaviGrPreview(request: Request, kind: "xml" | "report
       "X-Feed-Purpose": "partial_preview", "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex",
     };
-    if (!needsStatusCheck(manifest.sha256) && request.headers.get("if-none-match") === etag) {
-      return new Response(null, { status: 304, headers });
-    }
-    const path = kind === "xml" ? manifest.xml_pathname : manifest.report_pathname;
-    const blob = await get(path, { access: "private", headers: { "Accept-Encoding": "identity" } });
-    if (!blob || blob.statusCode !== 200) {
-      return Response.json({ error: "Greek preview snapshot is unavailable" }, { status: 503 });
-    }
-    if (needsStatusCheck(manifest.sha256)) {
-      return await auditedPreview(request, kind, manifest, headers, blob.stream);
-    }
-    if (kind === "xml") headers["Content-Length"] = String(manifest.bytes);
-    return new Response(blob.stream, { headers });
+    const read = async (path:string) => {
+      const file = await get(path,{access:"private",headers:{"Accept-Encoding":"identity"}});
+      if(!file || file.statusCode!==200) throw Error("Snapshot unavailable");
+      return await new Response(file.stream).text();
+    };
+    const [xml, report] = await Promise.all([
+      read(manifest.xml_pathname), kind==="report" ? read(manifest.report_pathname) : Promise.resolve("")
+    ]);
+    return await auditedPreview(request,kind,manifest,headers,xml,report);
   } catch {
-    return Response.json({ error: "Feed storage is temporarily unavailable" }, {
-      status: 503, headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json({error:"Preview or Shopify status temporarily unavailable"},
+      {status:503,headers:{"Cache-Control":"no-store","Retry-After":"60"}});
   }
 }
