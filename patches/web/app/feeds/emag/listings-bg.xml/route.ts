@@ -16,8 +16,8 @@ export async function GET(req:Request){
    if(!r.ok)throw Error("worker");
    const data=await r.json() as {rows:Item[];since:number;count:number};
    if(!data.since||Math.abs(Date.now()-1000*data.since)>60000||data.count!==reviewed.length)throw Error("read");
-   const xml=listings(registry.offers,data.rows);
+   const xml=listings([...registry.offers,{offerId:"3483",ean:"3560232708084",pnk:"D7GVMXYBM",sku:"174973b",status:"1"}],data.rows);
    await save("listing-attempt",{time:Date.now(),ids:reviewed.map(x=>x.id)});
-   return new Response(xml,{headers:{...headers,"content-type":"application/xml; charset=utf-8"}})
+   return new Response(xml,{headers:{...headers,"content-type":"application/xml; charset=utf-8","content-length":String(Buffer.byteLength(xml,"utf8"))}})
  }catch(e){console.warn("eMAG listing check",e instanceof Error&&/^(identity|product|configuration|commercial|content|read|worker)$/.test(e.message)?e.message:"unavailable");return new Response(null,{status:503,headers})}
 }

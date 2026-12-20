@@ -26,7 +26,7 @@ export default function Control(){
  }
  return <div className="card stack" style={{marginTop:18}}>
  <h2>eMAG BG · контрол на цени и наличности</h2>
- <p>В разрешения списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни е нужна нова сверка. Няма публикуване на нови продукти.</p>
+ <p>В основния списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни е нужна нова сверка. Фийд №1751 обновява само съществуващи оферти. Onyx №3483 е потвърден отделно и е добавен към първоначалната група до следващата сверка.</p>
  {info.last&&<p>Последно подаден XML · {when(info.last.time)} · {info.last.count} реда · {info.last.skipped} пропуснати. Проверете приемането в eMAG.</p>}
  <label>Експорт от eMAG до 4 часа · XLSX с цени, лимити и наличности <input type="file" accept=".xlsx" onChange={e=>choose(e.target.files?.[0]||null)}/></label>
  <details><summary>Ръчна сверка на проверени оферти</summary><p>JSON масив от редове [ID, EAN, PNK, бройки, нетна цена, минимум, максимум, основна цена, комисиона %, позиция]. Въведете само активни оферти 3P с 20% ДДС в EUR. Файлът има предимство.</p><textarea aria-label="Проверени оферти" style={{width:"100%"}} value={manual} onChange={e=>paste(e.target.value)}/></details>

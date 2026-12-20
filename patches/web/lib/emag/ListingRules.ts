@@ -1,10 +1,15 @@
 import {valid,cents,type Live,type Offer} from "./LiveRules";
 export type Item=Live&{vendor:string;web:string;option:string;images:string[];description:string};
 export type Approval={id:string;ean:string;category:string;sku:string;variant:string;brand:string;gross:number;units:number;phrase:string;pnk?:string};
-// Only EANs individually checked in the eMAG BG catalog. Keep the assigned ID on every retry.
+// Only EANs individually checked in the eMAG BG catalog. Reserve a separate numeric range.
+// Pin the exact ID per variant. An overlap is a hard stop, never an update by SKU.
+export function listingId(variant:string){
+ if(!/^\d{9,19}$/.test(variant))throw Error("variant");
+ return "8"+variant.slice(-8)
+}
 export const reviewed:Approval[]=[
- {id:"3482",ean:"3560239385202",variant:"53292329074955",sku:"117196",brand:"5five",category:"1658",phrase:"24 щипки",gross:600,units:21},
- {id:"3483",ean:"3560239385219",variant:"53292329107723",sku:"117197",brand:"5five",category:"1658",phrase:"32 щипки",gross:1500,units:16}
+ {id:"829074955",ean:"3560239385202",variant:"53292329074955",sku:"117196",brand:"5five",category:"1658",phrase:"24 щипки",gross:600,units:21},
+ {id:"829107723",ean:"3560239385219",variant:"53292329107723",sku:"117197",brand:"5five",category:"1658",phrase:"32 щипки",gross:1500,units:16}
 ];
 const escape=(x:string)=>x.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 export function listings(registry:Offer[],items:Item[],batch=reviewed){
@@ -12,7 +17,7 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
  for(const key of ["id","ean","variant","sku"] as const)if(new Set(batch.map(x=>x[key])).size!==batch.length)throw Error("duplicates");
  const entries=batch.map(b=>{
    const matches=items.filter(x=>x.ean===b.ean);
-   if(!valid(b.ean)||matches.length!==1||registry.some(x=>x.offerId===b.id||x.ean===b.ean||x.sku.toUpperCase()===b.sku.toUpperCase()||!!b.pnk&&x.pnk===b.pnk))throw Error("identity");
+   if(b.id!==listingId(b.variant)||!valid(b.ean)||matches.length!==1||registry.some(x=>x.offerId===b.id||x.ean===b.ean||x.sku.toUpperCase()===b.sku.toUpperCase()||!!b.pnk&&x.pnk===b.pnk))throw Error("identity");
    const v=matches[0];
    if(v.variant!==b.variant||v.sku!==b.sku||v.vendor!==b.brand||v.status!=="ACTIVE"||!v.online||v.option!=="Default Title"||!v.title.includes(b.phrase))throw Error("product");
    const gross=cents(v.gross),net=Math.round(gross*5/6);
