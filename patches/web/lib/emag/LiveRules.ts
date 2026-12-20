@@ -1,7 +1,7 @@
 export type Offer={offerId:string;ean:string;pnk:string;sku:string;status:string}
-export type Meta={id:string;ean:string;pnk:string;stock:number;sale:number;min:number;max:number;best:number;fee?:number;buy?:string}
-export type Live={ean:string;variant:string;sku:string;title:string;gross:string;taxable:boolean;online:boolean;status:string;qty:number|null}
-export type Decision={id:string;ean:string;pnk:string;title:string;qty:number|null;variant:string;stock:number|null;sale:number|null;gross:number|null;net:number|null;min:number|null;max:number|null;best:number|null;reason:string;target:number|null;price:number|null;buy?:string;fee?:number}
+export type Meta={id:string;ean:string;pnk:string;stock:number;lo?:string;hi?:string;exact?:string;sale:number;min:number;max:number;best:number;fee?:number;buy?:string}
+export type Live={cost?:string|null;ean:string;variant:string;sku:string;title:string;gross:string;taxable:boolean;online:boolean;status:string;qty:number|null}
+export type Decision={id:string;ean:string;pnk:string;title:string;qty:number|null;variant:string;stock:number|null;sale:number|null;gross:number|null;net:number|null;min:number|null;max:number|null;best:number|null;reason:string;target:number|null;price:number|null;exact?:string;buy?:string;fee?:number}
 export function valid(e:string){
  return /^(?:\d{8}|\d{12,14})$/.test(e)&&[...e].reverse().reduce((s,c,i)=>s+Number(c)*(i%2?3:1),0)%10===0
 }
@@ -9,6 +9,13 @@ export function cents(v:unknown){
  const x=String(v??"").trim().replace(",",".");
  if(!/^\d{1,7}(?:\.\d{1,2}0*)?$/.test(x))return -1;
  return Math.round(Number(x)*100)
+}
+export function market(v:unknown,mode="price"){
+ const x=String(v??"").trim().replace(",",".");
+ if(!/^\d{1,7}(?:\.\d{1,4})?$/.test(x))return -1;
+ const [i,f=""]=x.split(".");
+ const units=Number(i)*10000+Number(f.padEnd(4,"0"));
+ return mode==="min"?Math.ceil(units/100):mode==="max"?Math.floor(units/100):Math.round(units/100)
 }
 export function eligible(offers:Offer[]){
  const n=new Map<string,number>(),ids=new Set<string>();
@@ -34,21 +41,27 @@ export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
    const skip=(reason:string)=>({...row,reason});
    if(!v)return skip(vs.length?"Дублиран EAN":"Без съвпадение");
    if(!m||m.ean!==o.ean||m.pnk!==o.pnk)return skip("Без сверка с eMAG");
-   if(![m.stock,m.sale,m.min,m.max].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e9)||!m.sale||!m.min||m.max<m.min)return skip("Непълни лимити");
+   if(![m.stock,m.sale].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e9)||!m.sale||m.exact&&market(m.exact)!==m.sale)return skip("Невалидна цена или бройки");
+   const hasLimits=m.min>0&&m.max>=m.min&&Number.isSafeInteger(m.min)&&Number.isSafeInteger(m.max);
    if(!["ACTIVE","DRAFT","ARCHIVED"].includes(v.status)||typeof v.online!=="boolean")return skip("Статус");
    const offline=v.status!=="ACTIVE"||!v.online;
    if(!offline&&!Number.isSafeInteger(v.qty))return skip("Неизвестна наличност");
    if(offline||Number(v.qty)<=0){
       if(!m.stock)return skip("Вече нулева");
-      if(m.sale<m.min||m.sale>m.max)return skip("Нулиране извън лимит");
-      return {...row,reason:offline?"Спрян в Shopify":"Изчерпан",target:0,price:m.sale}
+      if(hasLimits&&(m.exact&&m.lo&&m.hi?(Number(m.exact)<Number(m.lo)||Number(m.exact)>Number(m.hi)):(m.sale<m.min||m.sale>m.max)))return skip("Нулиране извън лимит");
+      if(!hasLimits&&(!m.exact||m.min!==-1||m.max!==-1||["271","259"].includes(id)))return skip("Проверка за нулиране");
+      return {...row,exact:m.exact,reason:!hasLimits?"Само нулиране без лимити":offline?"Спрян в Shopify":"Изчерпан",target:0,price:m.sale}
    }
    if(!v.taxable||gross<=0)return skip("Проверка ДДС");
+   if(!hasLimits)return skip("Липсващи лимити");
    if(net<m.min)return skip("Под минимума");
    if(net>m.max)return skip("Над максимума");
    if(Math.round(net*6/5)!==gross)return skip("Разлика от 1 цент");
    if(!m.stock)return skip("Нулева в eMAG");
    if(Math.abs(net-m.sale)*100>m.sale*25)return skip("Разлика над 25%");
+   const cost=Number(v.cost),fee=Number(m.fee);
+   if(!Number.isFinite(cost)||cost<=0)return skip("Без себестойност");
+   if(net*(1-(fee>0&&fee<100?fee:25)/100)<=cost*100)return skip("Риск за маржа");
    if(Number(v.qty)>9999)return skip("Голямо количество");
    return {...row,reason:"Синхронизация",target:v.qty,price:net}
  })
@@ -57,6 +70,11 @@ export function xml(rows:Decision[]){
  if(!rows.length||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("empty or duplicate");
  return '<?xml version="1.0" encoding="UTF-8"?>\n<offers>\n'+rows.map(r=>{
   if(!/^\d+$/.test(r.id)||!Number.isSafeInteger(r.target)||r.target===null||r.target<0||!Number.isSafeInteger(r.price)||!r.price||r.price<0)throw Error("bad row");
-  return "<offer><vendor_ext_id>"+r.id+"</vendor_ext_id><sale_price>"+(r.price/100).toFixed(2)+"</sale_price><stock>"+r.target+"</stock></offer>"
+  let sale=(r.price/100).toFixed(2);
+  if(r.target===0&&r.exact){
+    if(market(r.exact)!==r.price)throw Error("precision");
+    sale=r.exact.trim().replace(",",".")
+  }
+  return "<offer><vendor_ext_id>"+r.id+"</vendor_ext_id><sale_price>"+sale+"</sale_price><stock>"+r.target+"</stock></offer>"
  }).join("\n")+"\n</offers>"
 }

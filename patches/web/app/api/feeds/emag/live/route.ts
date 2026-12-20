@@ -1,5 +1,5 @@
 import {audit,read,save,type Audit,type Scope} from "@/lib/emag/LiveService";
-import {cents,type Meta} from "@/lib/emag/LiveRules";
+import {market,type Meta} from "@/lib/emag/LiveRules";
 import * as XLSX from "xlsx";
 export const maxDuration=120;
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
@@ -20,7 +20,7 @@ function parse(file:File,b:ArrayBuffer){
    if(!/^\d+$/.test(id)||seen.has(id))throw Error("ID");
    seen.add(id);
    if(status!=="1"||currency!=="EUR"||Number(vat.replace(",","."))!==0.2||fulfillment!=="3P"||Number(fbe)!==0||!/^\d+$/.test(current)||current!==stock)continue;
-   meta.push({id,ean,pnk,stock:Number(current),sale:cents(sale),min:cents(min),max:cents(max),best:cents(best)})
+   meta.push({id,ean,pnk,stock:Number(current),lo:min,hi:max,exact:sale,sale:market(sale),min:market(min,"min"),max:market(max,"max"),best:market(best)})
  }
  if(!meta.length)throw Error("format");
  return meta
@@ -45,6 +45,7 @@ export async function POST(req:Request){
     const fresh=await audit(s.meta,s);
     const targets=new Map(rows.map(r=>[r.id,r]));
     if(fresh.rows.some(r=>r.target!==targets.get(r.id)?.target||r.price!==targets.get(r.id)?.price))throw Error("stale");
+    await save("audit-"+a.time,a);
     await save("scope",s);return reply({ok:true})
   }
   if(act!=="audit")throw Error("action");
@@ -57,7 +58,7 @@ export async function POST(req:Request){
    if(!Array.isArray(raw)||raw.length>2000)throw Error("format");
    meta=raw.map(x=>{
     if(!Array.isArray(x)||x.length<7||!x.slice(0,3).every(v=>typeof v==="string")||!Number.isInteger(x[3]))throw Error("format");
-    return {id:x[0],ean:x[1],pnk:x[2],stock:x[3],sale:cents(x[4]),min:cents(x[5]),max:cents(x[6]),best:cents(x[7]),fee:typeof x[8]==="number"?x[8]:undefined,buy:typeof x[9]==="string"?x[9]:undefined}
+    return {id:x[0],ean:x[1],pnk:x[2],stock:x[3],lo:String(x[5]),hi:String(x[6]),exact:String(x[4]),sale:market(x[4]),min:market(x[5],"min"),max:market(x[6],"max"),best:market(x[7]),fee:typeof x[8]==="number"?x[8]:undefined,buy:typeof x[9]==="string"?x[9]:undefined}
    })
   }
   const a=await audit(meta);await save("audit",a);
