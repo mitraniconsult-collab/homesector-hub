@@ -37,7 +37,7 @@ export async function auditedPreview(request: Request, kind: "xml" | "report", m
   market:string; items:number; sha256:string; report_sha256:string
 }, headers: Record<string,string>, stream: ReadableStream<Uint8Array>) {
   const rule = rules[manifest.sha256];
-  if (!rule || rule.market !== manifest.market) return null;
+  if (!rule || rule.market !== manifest.market) throw Error("Snapshot does not match market");
   if (manifest.items !== rule.items + rule.archived + rule.missing) throw Error("Unexpected preview count");
   const source = await new Response(stream).text();
   const isXml = kind === "xml";
