@@ -217,3 +217,6 @@ def favi_variant_status(req: FaviVariants, authorization: str | None = Header(de
 
 from emag_preview import install_preview
 install_preview(app,auth,config_from_env)
+
+from emag_live import install_live
+install_live(app,auth,config_from_env)
