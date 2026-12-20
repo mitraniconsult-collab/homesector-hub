@@ -213,3 +213,7 @@ def favi_variant_status(req: FaviVariants, authorization: str | None = Header(de
         return get_status(config_from_env(), req.ids)
     except Exception:
         raise HTTPException(503, 'Shopify status unavailable')
+
+
+from emag_preview import install_preview
+install_preview(app,auth,config_from_env)
