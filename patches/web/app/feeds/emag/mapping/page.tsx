@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Control from "./Control";
 import ShopPreview from "./ShopPreview";
 type Registry = { imported?: boolean; uploadedAt?: string; count?: number; active?: number; error?: string };
 type Match = { ean: string; shopify_id: string; sku: string; status: string; title: string };
@@ -60,6 +61,7 @@ export default function EmagMapping() {
         <p className="muted">Проверено: {comparison.checkedAt && new Date(comparison.checkedAt).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })}</p></>}
       {error && <div className="notice" role="alert">{error}</div>}
     </div>
+    <Control/>
     {registry.uploadedAt && <ShopPreview key={registry.uploadedAt} stamp={registry.uploadedAt} />}
     <div className="notice" style={{ marginTop: 20 }}>Автоматичното публикуване остава изключено. Само уникалните EAN съвпадения могат да преминат към следващ етап на одобрение.</div>
   </>;
