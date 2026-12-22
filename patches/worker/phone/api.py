@@ -29,6 +29,9 @@ service=None
 
 def create_engine(path):
     if mode=="pilot":
+        required=("PHONE_WEBHOOK_SECRET","SHOPIFY_CLIENT_ID","SHOPIFY_CLIENT_SECRET","ELEVENLABS_API_KEY","PHONE_API_TOKEN")
+        if any(not os.getenv(k) for k in required) or len(os.environ["PHONE_API_TOKEN"])<32:
+            raise RuntimeError("Missing pilot secrets")
         if not base.is_absolute() or not os.path.ismount(base) or demo:
             raise RuntimeError("Dedicated mounted disk required")
         return Engine(path,mode,os.environ["PHONE_HMAC_KEY"],Shopify(),Eleven())
@@ -169,10 +172,9 @@ def api(e,role,actor,data):
         elif cmd=="reconcile" and e.mode=="pilot":
             e.reconcile(oid,value,actor)
         elif cmd=="voice" and voice_ready():
-            sim=Simulator()
             return {"url":Eleven().microphone(),"variables":variables([dict(name="#T1024",items=[["","Ваза Лина",2]],
                     total="39.90",currency="EUR",payment="paid",shipping="Офис на Еконт")])}
-        elif cmd in ("close","verdict","delivery","cost","clear") and not (cmd=="clear" and e.mode=="simulation"):
+        elif cmd in ("close","verdict","delivery","cost","clear","suppress") and not (cmd=="clear" and e.mode=="simulation"):
             e.operate(cmd,oid,value,actor)
         else:
             raise HTTPException(400)

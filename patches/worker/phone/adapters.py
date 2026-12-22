@@ -1,5 +1,4 @@
 import base64
-import hashlib
 import hmac
 import json
 import os
@@ -9,7 +8,7 @@ from datetime import datetime
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import urlencode
 
-QUERY = """query PhoneOrder($id: ID!) {order(id:$id){id name test sourceName createdAt updatedAt cancelledAt closedAt displayFulfillmentStatus displayFinancialStatus paymentGatewayNames tracking:metafield(namespace:"sendway",key:"tracking_url"){value} phone shippingAddress{phone countryCodeV2} customer{id} shippingLine{title} tags currentTotalPriceSet{presentmentMoney{amount currencyCode}} lineItems(first:21){nodes{sku title currentQuantity variant{id inventoryQuantity}} pageInfo{hasNextPage}} eta:metafield(namespace:"custom",key:"confirmed_delivery_date"){value} stock:metafield(namespace:"custom",key:"stock_reserved"){value}}}"""
+QUERY = """query PhoneOrder($id: ID!) {order(id:$id){id name test sourceName createdAt updatedAt cancelledAt closedAt displayFulfillmentStatus displayFinancialStatus paymentGatewayNames tracking:metafield(namespace:"sendway",key:"tracking_url"){value} phone shippingAddress{phone countryCodeV2} customer{id} shippingLine{title} tags currentTotalPriceSet{presentmentMoney{amount currencyCode}} lineItems(first:21){nodes{sku title currentQuantity} pageInfo{hasNextPage}} eta:metafield(namespace:"custom",key:"confirmed_delivery_date"){value} stock:metafield(namespace:"custom",key:"stock_reserved"){value}}}"""
 MARKETS = {"BG": ("bg","EUR","Europe/Sofia","359"), "GR": ("el","EUR","Europe/Athens","30"),
            "RO": ("ro","RON","Europe/Bucharest","40"), "HU": ("hu","HUF","Europe/Budapest","36")}
 RESULTS = "confirmed change_requested duplicate_review cancellation_requested callback_requested unavailable_stock no_answer wrong_number opt_out failed human_review".split()
@@ -102,7 +101,7 @@ class Shopify:
                     created=int(datetime.fromisoformat(o["createdAt"]).timestamp()),
                     payment="paid" if paid else "cod" if cod else "", total=money["amount"], currency=money["currencyCode"],
                     shipping=clean((o["shippingLine"] or {}).get("title"),60),
-                    items=[[(i["variant"] or {}).get("id") or i["sku"],clean(i["title"],70),i["currentQuantity"]]
+                    items=[[i["sku"],clean(i["title"],70),i["currentQuantity"]]
                            for i in items["nodes"] if i["currentQuantity"]>0],
                     incomplete=items["pageInfo"]["hasNextPage"],
                     stock=(o["stock"] or {}).get("value")=="true",
@@ -154,13 +153,15 @@ def extract(event):
         raise ValueError("type")
     fields = (d.get("analysis") or {}).get("data_collection_results") or {}
     def get(key):
-        return (fields.get(key) or {}).get("value")
+        return (fields.get("hs_bg_"+key) or fields.get(key) or {}).get("value")
     outcome = get("outcome")
     confidence = get("confidence")
     if type(confidence) not in (int,float) or not 0<=confidence<=1:
         confidence = 0
     if outcome not in RESULTS or (outcome=="confirmed" and
-        (confidence<0.92 or get("identity_verified") is not True or get("explicit_confirmation") is not True)):
+        (d.get("status") not in (None,"done") or confidence<0.92 or get("identity_verified") is not True or get("explicit_confirmation") is not True)):
         outcome = "human_review"
     duration = int((d.get("metadata") or {}).get("call_duration_secs") or 0)
+    if duration<=0 and outcome=="confirmed":
+        outcome="human_review"
     return outcome,confidence,clean(get("reason")),clean(get("action"),240),max(0,duration)

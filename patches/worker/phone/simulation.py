@@ -73,7 +73,12 @@ def run(engine,case):
         now+=cfg["delay"]*60
         cid=e.tick()
         if cid:
-            e.finish(callback(cid,case,cfg["agent"]))
+            event=callback(cid,case,cfg["agent"])
+            if case=="duplicate":
+                fields=event["data"]["analysis"]["data_collection_results"]
+                fields["reason"]["value"]="Клиентът избира само една заявка."
+                fields["action"]["value"]=f"Желае само #T{n+1} с двете вази."
+            e.finish(event)
         with engine.tx() as db:
             db.execute("attach database ? as fixture",(e.path,))
             for table in ("jobs","attempts","outcomes","human_review","opt_outs","provider_events"):

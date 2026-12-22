@@ -62,9 +62,9 @@ class Phone extends HTMLElement {
       if(this.stopVoice){this.stopVoice();return}
       if(!confirm("Синтетичен разговор с ElevenLabs през микрофона. Използва кредити. Продължавате ли?"))return;
       const data=await this.call("voice");
-      if(data)await this.startVoice(data,b);
+      if(data&&b.isConnected)await this.startVoice(data,b);
     }
-    if(["close","clear","verdict","cost","delivery","reconcile"].includes(a)){
+    if(["close","clear","verdict","cost","delivery","reconcile","suppress"].includes(a)){
       const val=this.querySelector("#"+a)?.value||"";
       if(confirm(b.textContent+"? Действието е само в Hub."))await this.call(a,val,a==="reconcile"?v:this.selected)
     }
@@ -100,12 +100,12 @@ class Phone extends HTMLElement {
     if(!j)return "";
     const a=j.history[0], ids=a?.orders||[j.id], staff=d.role!=="viewer",admin=d.role==="admin";
     return `<section class="panel details"><div class="top"><h2>${ids.length>1?"Сравнение на поръчки":"Детайли"} · ${escapeHTML(j.mask)}</h2><button data-a="open" data-v="">Затвори</button></div>
-    <div class="compare">${d.jobs.filter(x=>ids.includes(x.id)).map(x=>`<div><b>${escapeHTML(x.name)} · ${escapeHTML(price(x))}</b> ${pill(x)}<p>${(x.items||[]).map(i=>escapeHTML(i[1])+" × "+i[2]).join(" · ")}</p>${label(x.payment)} · ${escapeHTML(x.shipping)} ${d.shop?`<a href="https://${d.shop}/admin/orders/${x.id}" target="_blank" rel="noopener noreferrer">Shopify ↗</a>`:""}</div>`).join("")}</div>
+    <div class="compare">${ids.map(id=>d.jobs.find(x=>x.id===id)).filter(Boolean).map(x=>`<div><b>${escapeHTML(x.name)} · ${escapeHTML(price(x))}</b> ${pill(x)}<p>${(x.items||[]).map(i=>escapeHTML(i[1])+" × "+i[2]).join(" · ")}</p>${label(x.payment)} · ${escapeHTML(x.shipping)} ${d.shop?`<a href="https://${d.shop}/admin/orders/${x.id}" target="_blank" rel="noopener noreferrer">Shopify ↗</a>`:""}</div>`).join("")}</div>
     <p><b>${label(j.reason||j.state)}</b> · ${j.state==="review"?"За Моника или служител":j.state==="queued"?"Следваща проверка "+time(j.due):"Без автоматична промяна в Shopify"}</p>
-    ${j.history.map(h=>`<p>${time(h.started)} · ${label(h.result||h.state)} · ${h.seconds??"—"} сек · Увереност ${h.confidence==null?"—":Math.round(h.confidence*100)+"%"} · ${label(h.reason)} ${escapeHTML(h.action||"")}</p>`).join("")}
+    ${j.history.map(h=>`<p>${time(h.started)} · ${label(h.result||h.state)} · ${h.seconds??"—"} сек · Увереност ${h.confidence==null?"—":Math.round(h.confidence*100)+"%"} · ${label(h.reason)} ${escapeHTML(h.action!==h.reason?h.action||"": "")}</p>`).join("")}
     ${staff?`<div class="line">${["review","dead","queued","no_answer"].includes(j.state)?'<button data-a="close">Приключи ръчно</button>':""}
     ${a?`<select id="verdict" aria-label="Проверен резултат">${opts(scenarios.filter(x=>!["duplicate","uncertain","timeout","voicemail","paid","cancelled","fulfilled","unknown_eta"].includes(x)).concat("duplicate_review"),j.verdict)}</select><button data-a="verdict">Оцени резултата</button>`:""}
-    <select id="delivery" aria-label="Резултат от доставка">${opts(["delivered","returned","refused"],j.delivery)}</select><button data-a="delivery">Запиши доставка</button></div>
+    <button data-a="suppress">Не звъни повече на този номер</button><select id="delivery" aria-label="Резултат от доставка">${opts(["delivered","returned","refused"],j.delivery)}</select><button data-a="delivery">Запиши доставка</button></div>
     ${d.mode==="pilot"&&j.state==="review"&&["unknown_eta","unavailable_stock"].includes(j.reason)?'<div class="line"><input type="date" id="clear" aria-label="Дата"><button data-a="clear">Потвърди резервирана наличност и дата за следващия час</button></div>':""}
     ${admin&&d.mode==="pilot"&&a?`<div class="line"><input id="cost" placeholder="Фактура, USD" value="${a.actual_micros==null?"":a.actual_micros/1e6}"><button data-a="cost">Запиши разход</button><input id="reconcile" placeholder="Conversation ID" value="${escapeHTML(a.conversation||"")}"><button data-a="reconcile" data-v="${a.id}">Свери с ElevenLabs</button></div>`:""}`:""}</section>`;
   }
@@ -145,6 +145,7 @@ class Phone extends HTMLElement {
   async startVoice(data,b){
     const info=this.querySelector("#voiceInfo");
     const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    if(!b.isConnected){stream.getTracks().forEach(t=>t.stop());return}
     let ws,ctx,timer,next=0,ready=false;
     const playing=new Set();
     const interrupt=()=>{playing.forEach(s=>s.stop());playing.clear();next=0};

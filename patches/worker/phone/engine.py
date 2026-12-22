@@ -115,7 +115,7 @@ class Engine:
         oid=str(body["id"])
         if not re.fullmatch(r"[1-9][0-9]{0,19}",oid) or not re.fullmatch(r"[\w-]{1,128}",event):
             raise ValueError("id")
-        if not eligible(body):
+        if not eligible(body) or {t.strip().lower() for t in (body.get("tags") or "").split(",")} & {"no-call","phone-opt-out","opt-out"}:
             return False
         address=body.get("shipping_address") or {}
         market=address.get("country_code")
@@ -174,6 +174,12 @@ class Engine:
                     for r in group:
                         self.review(db,r["id"],"Споделен номер или повече от две заявки")
                     continue
+                # No cross-customer grouping. Different numbers for one customer also need review.
+                if row["customer"] and db.execute("""select 1 from jobs where customer=? and contact<>?
+                    and abs(created-?)<=1800 and state not in ('skipped','closed')""",
+                    (row["customer"],row["contact"],row["created"])).fetchone():
+                    self.review(db,row["id"],"Един клиент с различни номера")
+                    continue
                 token=key()
                 db.executemany("update jobs set state='reading',claim=?,lease=? where id=?",
                                [(token,now+90,r["id"]) for r in group])
@@ -199,7 +205,7 @@ class Engine:
             if db.execute("select count(*) from jobs where claim=? and lease>?",(token,now)).fetchone()[0]!=len(group):
                 return
             db.execute("update jobs set state='queued',claim=null where claim=?",(token,))
-            if v!=version or cfg["stop"] or not cfg["enabled"]:
+            if v!=version or cfg["stop"] or not cfg["enabled"] or now>group[0]["created"]+86400:
                 return
             for row,o in zip(group,orders):
                 oid=row["id"]
@@ -236,7 +242,9 @@ class Engine:
             ready=[oid for oid in ids if db.execute("select state from jobs where id=?",(oid,)).fetchone()[0]=="ready"]
             contact=group[0]["contact"]
             recent=db.execute("select 1 from attempts where contact=? and started>?",(contact,now-7200)).fetchone()
-            if len(ready)!=len(group) or recent:
+            late=db.execute("""select 1 from jobs where contact=? and state='queued'
+                and abs(created-?)<=1800""",(contact,group[0]["created"])).fetchone()
+            if len(ready)!=len(group) or recent or late:
                 for oid in ready:
                     self.review(db,oid,"Друга поръчка или скорошен разговор")
                 return
@@ -318,6 +326,9 @@ class Engine:
             if result=="opt_out":
                 db.execute("insert or ignore into opt_outs values(?,?)",(a["contact"],now))
                 db.execute("update jobs set state='skipped' where contact=? and state='queued'",(a["contact"],))
+            if result=="wrong_number":
+                for pending in db.execute("select id from jobs where contact=? and state='queued'",(a["contact"],)).fetchall():
+                    self.review(db,pending["id"],"wrong_number")
             if len(json.loads(a["orders"]))>1 and result=="confirmed":
                 result="duplicate_review"
             db.execute("update attempts set state='done',seconds=? where id=?",(seconds,a["id"]))
@@ -351,7 +362,10 @@ class Engine:
             j=db.execute("select * from jobs where id=?",(oid,)).fetchone()
             if not j:
                 raise ValueError("job")
-            if cmd=="clear" and j["state"]=="review" and j["reason"] in ("unknown_eta","unavailable_stock"):
+            if cmd=="suppress" and j["contact"]:
+                db.execute("insert or ignore into opt_outs values(?,?)",(j["contact"],now))
+                db.execute("update jobs set state='skipped',reason='opt_out' where contact=? and state in ('queued','reading')",(j["contact"],))
+            elif cmd=="clear" and j["state"]=="review" and j["reason"] in ("unknown_eta","unavailable_stock"):
                 if not 0<=(date.fromisoformat(value)-local(now,j["market"]).date()).days<=90:
                     raise ValueError("date")
                 db.execute("insert or replace into clearance values(?,?,?,?)",(oid,json.loads(j["snapshot"])["revision"],value,now+3600))

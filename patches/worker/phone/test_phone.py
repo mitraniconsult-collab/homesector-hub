@@ -217,3 +217,69 @@ class PhoneTests(unittest.TestCase):
         for role,cmd in (("operator","settings"),("viewer","close"),("operator","voice")):
             with self.assertRaises(api.HTTPException):
                 api.api(self.e,role,"actor",dict(cmd=cmd,confirm=True,id="1"))
+
+    def test_scoped_analysis(self):
+        event=callback("mock","confirmed")
+        a=event["data"]["analysis"]
+        a["data_collection_results"]={"hs_bg_"+k:v for k,v in a["data_collection_results"].items()}
+        self.assertEqual(extract(event)[0],"confirmed")
+        a["data_collection_results"]["hs_bg_identity_verified"]["value"]=False
+        self.assertEqual(extract(event)[0],"human_review")
+
+    def test_pilot_gates(self):
+        phone=self.s.orders["1"]["phone"]
+        config=dict(self.cfg,agent="agent",number="line",voice="voice",provider="twilio",
+                    dry=False,allow=[phone],minutes=3,dollars=1)
+        env=dict(PHONE_AGENT="agent",PHONE_NUMBER="line",PHONE_VOICE="voice",PHONE_PROVIDER="twilio",
+                 PHONE_MAX_CALL_MICROS="1000000",PHONE_RELEASE="approved-bg-pilot",PHONE_APPROVED_NUMBERS=phone)
+        for i,changes in enumerate([{"minutes":0},{"dollars":0},{"allow":[]},{"voice":"another"},{"dry":True},{}]):
+            with self.subTest(changes=changes),patch.dict(os.environ,**env):
+                e=Engine(self.tmp.name+f"/g{i}","pilot","a"*32,self.s,self.s,lambda:self.now)
+                e.configure({**config,**changes},0,"admin")
+                e.enqueue("test",self.body)
+                self.now+=420
+                self.assertEqual(bool(e.tick()),not changes)
+        self.assertEqual(len(self.s.calls),1)
+
+    def test_staff_suppression(self):
+        self.e.operate("suppress","1","","operator")
+        self.e.tick()
+        self.assertEqual(self.jobs()[0]["state"],"skipped")
+        self.assertFalse(self.s.calls)
+        self.assertFalse(self.e.enqueue("b",dict(self.body,id=2)))
+
+    def test_recover_by_provider_id(self):
+        cid=self.e.tick()
+        aid=self.jobs()[0]["history"][0]["id"]
+        self.now+=601
+        self.e.tick()
+        self.assertEqual(self.jobs()[0]["state"],"unknown")
+        self.s.get=lambda lookup:dict(callback(lookup,"confirmed")["data"],status="done")
+        with self.assertRaises(ValueError):
+            self.e.reconcile(aid,"wrong","admin")
+        self.e.reconcile(aid,cid,"admin")
+        self.assertEqual(self.jobs()[0]["state"],"confirmed")
+        self.assertEqual(len(self.s.calls),1)
+
+    def test_read_only_shopify(self):
+        o={"id":"gid://shopify/Order/1","name":"#1","test":False,"sourceName":"web",
+           "createdAt":"2026-12-22T09:00:00Z","updatedAt":"2026-12-22T09:01:00Z","cancelledAt":None,
+           "closedAt":None,"displayFulfillmentStatus":"UNFULFILLED","displayFinancialStatus":"PENDING",
+           "paymentGatewayNames":["Cash on Delivery (COD)"],"tracking":None,"phone":None,
+           "shippingAddress":{"phone":"0880000001","countryCodeV2":"BG"},"customer":{"id":"gid://shopify/Customer/1"},
+           "shippingLine":{"title":"Еконт"},"tags":[],"currentTotalPriceSet":{"presentmentMoney":{"amount":"79.00","currencyCode":"EUR"}},
+           "lineItems":{"nodes":[{"sku":"V","title":"Ваза","currentQuantity":1}],"pageInfo":{"hasNextPage":False}},
+           "eta":{"value":"2026-12-26"},"stock":{"value":"true"}}
+        with patch.dict(os.environ,SHOPIFY_STORE="demo.myshopify.com",SHOPIFY_CLIENT_ID="demo",SHOPIFY_CLIENT_SECRET="fake"),patch("phone.adapters.request") as post:
+            post.side_effect=[{"access_token":"fake"},{"data":{"order":o}}]
+            self.e.shop=Shopify()
+            self.assertTrue(self.e.tick())
+            self.assertNotIn("mutation",post.call_args.args[2]["query"])
+            self.assertEqual(self.jobs()[0]["payment"],"cod")
+
+    def test_same_customer_different_phone(self):
+        self.e.enqueue("e",dict(self.body,id=2,shipping_address={"phone":"+359880000011","country_code":"BG"}))
+        self.now+=420
+        self.e.tick()
+        self.assertFalse(self.s.calls)
+        self.assertTrue(all(j["state"]=="review" for j in self.jobs()))
