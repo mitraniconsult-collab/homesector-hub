@@ -8,6 +8,7 @@ import "./dashboard.css";
 type Report = { pathname: string; task: string; status: string; mode: string; createdAt: string };
 
 const shortcuts = [
+  { title: "AI телефонен асистент", detail: "Разговори и заявки за преглед", href: "/phone" },
   { title: "Синхронизирай наличности и дати", detail: "Актуализирай наличностите от доставчика", href: "/easyrea" },
   { title: "Качи нови продукти (AI)", detail: "Импорт, снимки и продуктова информация", href: "/easyrea" },
   { title: "Продуктови фийдове", detail: "Проверки за eMAG, Google и FAVI", href: "/feeds" },

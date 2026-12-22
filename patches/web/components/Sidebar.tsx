@@ -6,7 +6,7 @@ import "./hub-navigation.css";
 
 const groups = [
   { label: "Начало", links: [["/", "Табло"]] },
-  { label: "Каталог и поръчки", links: [["/easyrea", "Easyrea Sync"], ["/barcodes", "EAN баркодове"], ["/logistics", "Логистика"]] },
+  { label: "Каталог и поръчки", links: [["/easyrea", "Easyrea Sync"], ["/barcodes", "EAN баркодове"], ["/logistics", "Логистика"], ["/phone", "AI телефонен асистент"]] },
   { label: "Канали", links: [["/feeds", "Продуктови фийдове"], ["/social", "Социални мрежи"]] },
   { label: "Управление", links: [["/reports", "Отчети"], ["/settings", "Настройки"]] },
 ];

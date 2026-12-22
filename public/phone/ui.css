@@ -1,0 +1,72 @@
+.hs-demo{margin:0;background:#f4f4f4;color:#292d2a;font:15px system-ui,sans-serif}
+.hs-demo header{padding:18px 5%;background:#2a2b2a;color:white;font-size:16px;font-weight:600}
+.hs-demo header span{color:#d6bdae}
+.hs-demo main{margin:32px auto;width:90%;max-width:1360px}
+hs-phone{display:block;color:#2a2b2a;font:14px/1.5 system-ui,sans-serif;--line:#dedfdc;--soft:#656963}
+hs-phone *{box-sizing:border-box}
+hs-phone :is(.top,.line,.tabs,.summary,.tools){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+hs-phone .top,hs-phone .tools{justify-content:space-between}
+hs-phone h1{font-size:clamp(23px,3vw,30px);letter-spacing:-.04em;line-height:1.2;margin:0 0 7px}
+hs-phone h2{font-size:18px;letter-spacing:-.02em;margin:0 auto 0 0}
+hs-phone :is(.sub,small,summary,.summary){color:var(--soft)}
+hs-phone small{display:block;font-size:12px}
+hs-phone :is(button,input,select){font:inherit;border:1px solid var(--line);border-radius:9px;color:inherit;background:white;padding:9px 13px;width:auto;max-width:100%}
+hs-phone :is(button,summary){cursor:pointer;font-weight:600}
+hs-phone button:hover{background:#eee9e5}
+hs-phone button:disabled{opacity:.6}
+hs-phone .primary{background:#2a2b2a;color:white}
+hs-phone .primary:hover{background:#384f41}
+hs-phone .stop{color:#98392f;border-color:#e8c9c3}
+hs-phone .tabs{margin:18px 0 22px;gap:20px;border-bottom:1px solid #d5d6d3}
+hs-phone .tabs button{background:none;border:none;padding:12px 0;border-radius:0;color:#666;border-bottom:3px solid transparent}
+hs-phone .tabs button[aria-pressed=true]{color:#252825;border-color:#957766}
+hs-phone :is(.tiles,.fields,.compare){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+hs-phone :is(.tiles>div,.panel){background:white;border:1px solid var(--line);padding:17px;border-radius:14px;box-shadow:0 1px 3px #20292106}
+hs-phone strong{display:block;margin-top:5px;font-size:28px;line-height:1.15}
+hs-phone .tiles>div:nth-child(3){background:#e5efe7;color:#285d39;border-color:#d3e2d5}
+hs-phone .tiles>div:nth-child(4){background:#f8eddd;color:#815415;border-color:#ecddc8}
+hs-phone .summary{gap:12px 30px;margin:17px 0 9px}
+hs-phone .summary b{color:#262c27;margin-left:5px}
+hs-phone .panel{margin-top:20px;padding:21px}
+hs-phone .scroll{overflow:auto}
+hs-phone table{border-collapse:collapse;width:100%;margin-top:14px;font-size:13px}
+hs-phone :is(td,th){padding:12px 9px;white-space:nowrap;text-align:left;border-bottom:1px solid #eceeea}
+hs-phone th{font-weight:550;color:#646b63;background:#f8f8f7}
+hs-phone td:last-child{white-space:normal;overflow-wrap:anywhere;min-width:110px}
+hs-phone tr:last-child td{border:0}
+hs-phone .link{border:none;background:none;padding:0;text-decoration:underline;text-underline-offset:3px}
+hs-phone .tag{font-size:12px;font-weight:600;border-radius:25px;padding:5px 10px;background:#eef0f1;white-space:nowrap}
+hs-phone .confirmed{background:#e4f2e7;color:#23613b}
+hs-phone .review{background:#fcf1da;color:#85560f}
+hs-phone :is(.unknown,.dead){background:#ffe5e2;color:#93372b}
+hs-phone .compare{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));margin:15px 0}
+hs-phone .compare>div{background:#f5f5f3;padding:16px;border-radius:10px;overflow-wrap:anywhere}
+hs-phone .fields{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));margin:16px 0}
+hs-phone label{display:block;color:#555d55}
+hs-phone label :is(input:not([type=checkbox]),select){width:100%;margin-top:5px}
+hs-phone fieldset{border:0;padding:0;margin:0;min-width:0}
+hs-phone :is(fieldset,.details) .line,hs-phone fieldset .primary{margin-top:15px}
+hs-phone [role=alert]{color:#9e342b}
+hs-phone [role=status]{color:#23613b}
+hs-phone hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+@media(max-width:1050px){hs-phone .tiles{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:720px){
+.hs-demo main{margin:20px auto;width:93%}
+hs-phone .tabs{font-size:13px;gap:12px;margin:10px 0 16px}
+hs-phone .tiles{grid-template-columns:repeat(2,1fr);gap:8px}
+hs-phone :is(.tiles>div,.panel){padding:12px}
+hs-phone .line{gap:6px}
+hs-phone .line button{padding:10px;font-size:13px}
+hs-phone .summary{display:grid;gap:4px}
+hs-phone .tools>*{width:100%}
+hs-phone :is(table,tbody){display:block}
+hs-phone thead{display:none}
+hs-phone tr{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;border-top:1px solid var(--line);padding:13px 0}
+hs-phone td{border:none;padding:0}
+hs-phone td:first-child{width:55%}
+hs-phone td:nth-child(6){order:-1}
+hs-phone td:nth-child(5):after{content:" бр."}
+hs-phone td:nth-child(7):before{content:"Опити · "}
+hs-phone td:last-child{width:100%;color:#606860}
+hs-phone :is(input,select){font-size:16px}
+}
