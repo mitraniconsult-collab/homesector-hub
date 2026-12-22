@@ -168,7 +168,7 @@ class Engine:
                 group=db.execute("""select * from jobs where state='queued' and market=? and
                     (id=? or (contact=? and contact<>'')) and abs(created-?)<=1800 order by created""",
                     (row["market"],row["id"],row["contact"],row["created"])).fetchall()
-                if any(r["due"]>now for r in group):
+                if not group or any(r["due"]>now for r in group):
                     continue
                 if len(group)>2 or (len(group)>1 and (not row["customer"] or len({r["customer"] for r in group})>1)):
                     for r in group:
@@ -410,4 +410,3 @@ class Engine:
                 db.execute(f"delete from {table} where {column}<?",(cutoff,))
             db.execute("delete from attempts where started<? and state in ('done','blocked')",(cutoff,))
             db.execute("delete from jobs where created<? and state not in ('active','sending','unknown','reading')",(cutoff,))
-

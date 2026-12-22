@@ -68,7 +68,7 @@ app=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
 
 @app.middleware("http")
 async def protect(req,call_next):
-    if req.url.scheme!="https" and req.url.hostname not in ("localhost","127.0.0.1","testserver"):
+    if req.url.path!="/health" and req.url.scheme!="https" and req.url.hostname not in ("localhost","127.0.0.1","testserver"):
         return JSONResponse({},400)
     try:
         res=await call_next(req)
