@@ -7,6 +7,7 @@ export type HubModule = {
 };
 
 export const modules: HubModule[] = [
+  { id: "phone", href: "/phone", label: "AI телефонен асистент", description: "Потвърждения на поръчки и преглед на разговори.", status: "phase1" },
   { id: "easyrea", href: "/easyrea", label: "Easyrea Sync", description: "Синхронизации, импорт, вариации, отчети и история.", status: "phase1" },
   { id: "barcodes", href: "/barcodes", label: "EAN баркодове", description: "Паралелна проверка и конвертиране на баркодовете.", status: "ready" },
   { id: "logistics", href: "/logistics", label: "Logistics", description: "Shopify пратки и Speedy / Econt / Sameday статуси.", status: "phase1" },
