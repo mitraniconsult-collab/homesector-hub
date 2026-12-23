@@ -30,6 +30,14 @@ export async function GET(req:Request){
     if(known&&r.target===0&&old.price){
       r.price=old.price;r.exact=old.exact||undefined;
     }
+    const pilot=r.id==="217"&&r.pnk==="D6FPKXMBM"&&r.ean==="3560237584263"&&r.variant==="52160251560203"?[6250,6110]:
+      r.id==="3351"&&r.pnk==="D9KCMXYBM"&&r.ean==="3560232708046"&&r.variant==="52156101001483"?[1000,962]:null;
+    if(pilot&&!expired&&r.target>0&&r.price===pilot[0]&&r.min!==null&&r.min<=pilot[1]&&r.max!==null&&r.max>=pilot[1]&&Date.now()<Date.parse("2026-12-24T14:16:00Z")){
+      r.price=pilot[1];r.exact=undefined;r.reason="Buy Button · тест до 24.12.2026 16:16";
+    }
+    if(pilot&&r.target===0&&r.price===pilot[1]&&Date.now()>=Date.parse("2026-12-24T14:16:00Z")&&r.min!==null&&r.min<=pilot[0]&&r.max!==null&&r.max>=pilot[0]){
+      r.price=pilot[0];r.exact=undefined;
+    }
     rows.push(r);prev.set(r.id,r)
   }
   const body=xml(rows);
