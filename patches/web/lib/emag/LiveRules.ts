@@ -44,6 +44,13 @@ export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
    if(![m.stock,m.sale].every(x=>Number.isSafeInteger(x)&&x>=0&&x<1e9)||!m.sale||m.exact&&market(m.exact)!==m.sale)return skip("Невалидна цена или бройки");
    const hasLimits=m.min>0&&m.max>=m.min&&Number.isSafeInteger(m.min)&&Number.isSafeInteger(m.max);
    if(!["ACTIVE","DRAFT","ARCHIVED"].includes(v.status)||typeof v.online!=="boolean")return skip("Статус");
+   // Merchant hold: eMAG BG displays orange for the blue Shopify barcode.
+   // Preserve the last confirmed eMAG net price, even when the baseline export predates it.
+   if(id==="2566"||o.pnk==="D487NPYBM"||o.ean==="3560232574474"){
+      if(id!=="2566"||o.pnk!=="D487NPYBM"||o.ean!=="3560232574474"||v.variant!=="52102018269451")return skip("Проверка за променен идентификатор №2566");
+      if(!hasLimits||m.min>1417||m.max<1417)return skip("Несъвпадение на цвят · №2566");
+      return {...row,target:0,price:1417,exact:"14.17",reason:"Задържана · различен цвят в eMAG"}
+   }
    const offline=v.status!=="ACTIVE"||!v.online;
    if(!offline&&!Number.isSafeInteger(v.qty))return skip("Неизвестна наличност");
    if(offline||Number(v.qty)<=0){

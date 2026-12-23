@@ -87,7 +87,7 @@ function NewBatch(){
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
  <p>Проверка по EAN на групи от 40. Правила за {Object.keys(categoryLabels).length} категории в eMAG.bg. Вариантите се проверяват със собствена снимка и опция. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
- <p>eMAG изисква 240 минути между обработките на фийд №1752. {next>Date.now()&&<>Следващ възможен старт след {when(next)}.</>}</p>
+ <p>eMAG изисква 240 минути между обработките на фийд №1752. {next>Date.now()&&<>Следващ възможен старт след {when(next)}</>}</p>
  {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
@@ -119,6 +119,7 @@ export default function Control(){
  }
  return <div className="card stack" style={{marginTop:18}}>
  <h2>eMAG BG · контрол на цени и наличности</h2><NewBatch/>
+ <p><strong>№2566 · Oya</strong> · Задържана с 0 бр. в eMAG.bg до поправка на цвета. Баркод 3560232574474 е син в Shopify и е обявен като оранжев в eMAG. Старите отчети показват стойностите към момента на проверката.</p>
  <p>В основния списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни се запазва синхронизацията на количества при непроменена цена. За промяна на цена или възстановяване на нулирана оферта е нужна нова сверка. Фийд №1751 обновява само съществуващи оферти. Onyx №3483 е потвърден отделно и е добавен към първоначалната група до следващата сверка.</p>
  {info.last&&<p>Последно подаден XML · {when(info.last.time)} · {info.last.count} реда · {info.last.skipped} пропуснати. <a href="https://marketplace.emag.bg/feed/history/1751" target="_blank" rel="noopener noreferrer">Проверете приемането в eMAG</a>. Проверката на XML също се отчита като подаване.</p>}
  {info.last?.scopeTime&&<p>Последно подаване по списък от {when(info.last.scopeTime)} · {info.last.expired?"ограничен режим":"стандартен режим"}</p>}
