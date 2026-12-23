@@ -5,6 +5,31 @@ import type {Audit} from "@/lib/emag/LiveService";
 const path="/api/feeds/emag/live";
 const fmt=(x:number|null)=>x&&x>0?(x/100).toFixed(2):"—";
 const when=(t:number)=>new Date(t).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"});
+function NewBatch(){
+ type B=import("@/lib/emag/ListingRules").Approval;
+ type Entry={ean:string;b?:B;capacity?:string;error?:string};
+ const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
+ const url="/api/feeds/emag/batch";
+ const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"Няма активна партида.";
+ useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>show(status(x))).catch(()=>show("Проверете връзката."))},[]);
+ async function submit(action:string){
+ toggle(true);show("");
+ try{
+ const codes=list.trim().split(/[\s,;]+/);
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,approved:entries.map(x=>x.b)})});
+ const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
+ if(action==="preview")update(q.entries);else {update([]);change("");show(status(q))}
+ }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
+ }
+ return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
+ <p>До 40 EAN на партида. Настроена категория 1658 — сушилници за дрехи 5five с капацитет в метри. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>
+ <button className="btn" disabled={!list.trim()||busy} onClick={()=>submit("preview")}>Преглед на партидата</button>
+ <p role="status">{note}</p>
+ {entries.map(x=><p key={x.ean}>{x.ean} · {x.b?x.b.phrase+" · "+x.capacity+" м · "+(x.b.gross/100).toFixed(2)+" € · "+x.b.units+" бр. · №"+x.b.id:"Спрян · "+x.error}</p>)}
+ {entries.length>0&&entries.every(x=>x.b)&&<><label><input type="checkbox" checked={confirmed} onChange={e=>check(e.target.checked)}/> Проверих баркодовете в eMAG и категорията. След импорта проверявам характеристиките и GPSR преди публикуване.</label><button className="btn" disabled={!confirmed||busy} onClick={()=>submit("queue")}>Подготви XML за eMAG</button></>}
+ </details>
+}
 export default function Control(){
  const [info,setInfo]=useState<{audit?:Audit;enabled:number;last?:{time:number;count:number;skipped:number;held?:Decision[];expired?:boolean;scopeTime?:number;rows:Decision[]}}>({enabled:0});
  const [err,error]=useState(""),[busy,set]=useState(false),[filter,f]=useState(""),[q,search]=useState(""),[show,last]=useState(false);
@@ -25,7 +50,7 @@ export default function Control(){
   }catch(e){error(e instanceof Error?e.message:"Неуспешна заявка")}finally{set(false)}
  }
  return <div className="card stack" style={{marginTop:18}}>
- <h2>eMAG BG · контрол на цени и наличности</h2>
+ <h2>eMAG BG · контрол на цени и наличности</h2><NewBatch/>
  <p>В основния списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни се запазва синхронизацията на количества при непроменена цена. За промяна на цена или възстановяване на нулирана оферта е нужна нова сверка. Фийд №1751 обновява само съществуващи оферти. Onyx №3483 е потвърден отделно и е добавен към първоначалната група до следващата сверка.</p>
  {info.last&&<p>Последно подаден XML · {when(info.last.time)} · {info.last.count} реда · {info.last.skipped} пропуснати. <a href="https://marketplace.emag.bg/feed/history/1751" target="_blank" rel="noopener noreferrer">Проверете приемането в eMAG</a>. Проверката на XML също се отчита като подаване.</p>}
  {info.last?.scopeTime&&<p>Последно подаване по списък от {when(info.last.scopeTime)} · {info.last.expired?"ограничен режим":"стандартен режим"}</p>}
