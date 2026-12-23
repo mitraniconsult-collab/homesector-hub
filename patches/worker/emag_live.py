@@ -95,3 +95,98 @@ def install_live(app, auth, config):
             return {'since':since, 'count':len(codes), 'rows':rows}
         except Exception as exc:
             raise HTTPException(503, 'Shopify read failed: ' + type(exc).__name__)
+
+    import os
+    import threading
+    from collections import Counter
+    from emag_preview import scan
+    lock = threading.Lock()
+    state = {}
+
+    def discover():
+        try:
+            seen, candidates, issues = Counter(), {}, Counter()
+            def progress(n):
+                with lock:
+                    state['scanned'] = n
+            for v in scan(config(), progress):
+                e = v.get('barcode') or ''
+                if valid(e):
+                    seen[e] += 1
+                p, item = v['product'], v['inventoryItem']
+                if p['status'] != 'ACTIVE' or not p['onlineStoreUrl']:
+                    continue
+                q = (item['inventoryLevel'] or {}).get('quantities', [])
+                if not item['tracked'] or not q or q[0]['quantity'] <= 0:
+                    continue
+                if not valid(e):
+                    issues['invalid'] += 1
+                    continue
+                candidates[e] = dict(ean=e, title=p['title'], variant=v['id'].split('/')[-1],
+                    sku=v['sku'] or '', brand=p['vendor'], qty=q[0]['quantity'],
+                    category=(p.get('category') or {}).get('fullName') or p.get('productType') or '')
+            for e in list(candidates):
+                if seen[e] != 1:
+                    issues['ambiguous'] += 1
+                    del candidates[e]
+            status = 'unconfigured'
+            user, password = os.getenv('EMAG_BG_USERNAME'), os.getenv('EMAG_BG_PASSWORD')
+            if user and password:
+                try:
+                    lookup(candidates, user, password)
+                    status = 'verified'
+                except Exception:
+                    status = 'failed'
+                    for row in candidates.values():
+                        row.pop('match', None)
+            with lock:
+                state.update(phase='done', finished=int(time.time()), lookup=status,
+                             issues=dict(issues), rows=list(candidates.values()))
+        except Exception:
+            with lock:
+                state.update(phase='failed', finished=int(time.time()))
+
+    @app.post('/emag/catalog-bg')
+    def catalog(authorization: str | None = Header(default=None)):
+        auth(authorization)
+        with lock:
+            age = time.time() - state.get('finished', 0)
+            if state.get('phase') != 'running' and age > (21600 if state.get('phase') == 'done' else 300):
+                state.clear()
+                state.update(phase='running', scanned=0)
+                threading.Thread(target=discover, daemon=True).start()
+            return dict(state)
+
+
+def lookup(rows, user, password):
+    codes = sorted(rows)
+    with requests.Session() as session:
+        for i in range(0, len(codes), 100):
+            batch = codes[i:i+100]
+            resp = session.get('https://marketplace-api.emag.bg/api-3/documentation/find_by_eans',
+                params=[('eans[]', e) for e in batch], auth=(user, password),
+                timeout=20, allow_redirects=False)
+            if resp.status_code != 200:
+                raise ValueError('catalog')
+            result = resp.json()
+            if result.get('isError') is not False or result.get('messages') or not isinstance(result.get('results'), list):
+                raise ValueError('response')
+            hits = {e:[] for e in batch}
+            for hit in result['results']:
+                if not isinstance(hit.get('eans'), list):
+                    raise ValueError('format')
+                matched = set(map(str, hit['eans'])).intersection(batch)
+                if not matched:
+                    raise ValueError('unexpected')
+                for e in matched:
+                    hits[e].append(hit)
+            for e, matches in hits.items():
+                if not matches:
+                    rows[e]['match'] = 'new'
+                elif any(h.get('vendor_has_offer') in (True, 1, '1') for h in matches):
+                    rows[e]['match'] = 'owned'
+                elif len(matches) == 1 and matches[0].get('vendor_has_offer') in (False,0,'0') and matches[0].get('allow_to_add_offer') in (True,1,'1') and matches[0].get('part_number_key'):
+                    rows[e].update(match='attach', pnk=matches[0]['part_number_key'], product=matches[0].get('product_name'))
+                else:
+                    rows[e]['match'] = 'hold'
+            time.sleep(.4)
