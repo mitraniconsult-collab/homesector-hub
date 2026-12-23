@@ -6,7 +6,7 @@ const path="/api/feeds/emag/live";
 const fmt=(x:number|null)=>x&&x>0?(x/100).toFixed(2):"—";
 const when=(t:number)=>new Date(t).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"});
 export default function Control(){
- const [info,setInfo]=useState<{audit?:Audit;enabled:number;last?:{time:number;count:number;skipped:number;rows:Decision[]}}>({enabled:0});
+ const [info,setInfo]=useState<{audit?:Audit;enabled:number;last?:{time:number;count:number;skipped:number;held?:Decision[];expired?:boolean;scopeTime?:number;rows:Decision[]}}>({enabled:0});
  const [err,error]=useState(""),[busy,set]=useState(false),[filter,f]=useState(""),[q,search]=useState(""),[show,last]=useState(false);
  const [manual,paste]=useState(""),[file,choose]=useState<File|null>(null);
  async function reload(){const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("Проблем при зареждане");setInfo(await r.json())}
@@ -26,8 +26,11 @@ export default function Control(){
  }
  return <div className="card stack" style={{marginTop:18}}>
  <h2>eMAG BG · контрол на цени и наличности</h2>
- <p>В основния списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни е нужна нова сверка. Фийд №1751 обновява само съществуващи оферти. Onyx №3483 е потвърден отделно и е добавен към първоначалната група до следващата сверка.</p>
+ <p>В основния списък има {info.enabled} оферти. Графикът се управлява в eMAG. След 7 дни се запазва синхронизацията на количества при непроменена цена. За промяна на цена или възстановяване на нулирана оферта е нужна нова сверка. Фийд №1751 обновява само съществуващи оферти. Onyx №3483 е потвърден отделно и е добавен към първоначалната група до следващата сверка.</p>
  {info.last&&<p>Последно подаден XML · {when(info.last.time)} · {info.last.count} реда · {info.last.skipped} пропуснати. Проверете приемането в eMAG.</p>}
+ {info.last?.scopeTime&&<p>Последно подаване по списък от {when(info.last.scopeTime)} · {info.last.expired?"ограничен режим":"стандартен режим"}</p>}
+ {info.last?.held?.length ? <details><summary>Пропуснати оферти при последното подаване ({info.last.held.length})</summary>
+ <div style={{overflow:"auto",maxHeight:320}}><table><thead><tr>{["№","EAN","Продукт","Причина","BG бр.","Shopify €","Нетна цел","Мин.","Макс."].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{info.last.held.map(r=><tr key={r.id}>{[r.id,r.ean,r.title,r.reason,r.qty,fmt(r.gross),fmt(r.net),fmt(r.min),fmt(r.max)].map((x,i)=><td key={i}>{x??"—"}</td>)}</tr>)}</tbody></table></div></details>:null}
  <label>Експорт от eMAG до 4 часа · XLSX с цени, лимити и наличности <input type="file" accept=".xlsx" onChange={e=>choose(e.target.files?.[0]||null)}/></label>
  <details><summary>Ръчна сверка на проверени оферти</summary><p>JSON масив от редове [ID, EAN, PNK, бройки, нетна цена, минимум, максимум, основна цена, комисиона %, позиция]. Въведете само активни оферти 3P с 20% ДДС в EUR. Файлът има предимство.</p><textarea aria-label="Проверени оферти" style={{width:"100%"}} value={manual} onChange={e=>paste(e.target.value)}/></details>
  <div><button className="btn primary" disabled={busy} onClick={()=>send("audit")}>{busy?"Проверявам…":file||manual?"Свери с Shopify":"Прочети Shopify без импорт"}</button> <button className="btn" disabled={busy} onClick={()=>reload().catch(e=>error(e.message))}>Обнови резултата</button></div>
