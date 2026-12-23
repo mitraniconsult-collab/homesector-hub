@@ -28,7 +28,7 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  if(data.phase!=="done")return <p>Проверката е прекъсната. Няма подадени данни от нея.</p>;
  const pending=data.rows.filter(x=>x.match==="new"&&x.check==="ok");
  const visible=data.rows.filter(x=>(filter==="variants"?!!x.option&&x.check==="ok":!filter||(x.check||"missing")===filter)&&[x.ean,x.title,x.option,x.category,x.emag,categoryLabels[x.emag||""]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
- const reasons:Record<string,string>={ok:"Проверен",missing:"За категоризация",option:"Опция",photo:"Снимка за варианта",changed:"Променен в Shopify",identity:"Идентификатор",commercial:"Цена или наличност",content:"Снимки или описание",dimensions:"Размери",capacity:"Капацитет",assortment:"Асортимент",product:"Статус на продукта",sku:"Липсва SKU",category:"Марка или категория",longTitle:"Дълго име"};
+ const reasons:Record<string,string>={ok:"Проверен",missing:"За категоризация",option:"Опция",photo:"Снимка за варианта",changed:"Променен в Shopify",identity:"Идентификатор",commercial:"Цена или наличност",content:"Снимки или описание",dimensions:"Размери",capacity:"Капацитет",assortment:"Асортимент",product:"Статус на продукта",part:"Формат на кода",sku:"Липсва SKU",category:"Марка или категория",longTitle:"Дълго име"};
  const keys=Array.from(new Set(data.rows.map(x=>x.check||"missing")));
  return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.rows.length} за обработка</summary>
  <p>{when((data.finished||0)*1000)} · Валиден уникален EAN с наличност в България · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
@@ -70,22 +70,24 @@ function NewBatch(){
  type B=import("@/lib/emag/ListingRules").Approval;
  type Entry={ean:string;b?:B;capacity?:string;error?:string};
  const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
+ const [next,setNext]=useState(0);
  const [attempt,stamp]=useState("");
  const [active,mark]=useState<{created:number;ids:string[]}|null>(null);
  const url="/api/feeds/emag/batch";
- const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"Няма активна партида.";
- useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));if(x.until>Date.now()){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
+ const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):q.until?"XML е изтекъл. Проверете в eMAG дали е приет, преди да приключите партидата.":"Няма активна партида.";
+ useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));setNext(x.next||0);if(x.until>0){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
  async function submit(action:string){
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
- if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="finish")mark(null);else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
+ if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="finish"){setNext(q.next);mark(null);}else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
  <p>Проверка по EAN на групи от 40. Правила за {Object.keys(categoryLabels).length} категории в eMAG.bg. Вариантите се проверяват със собствена снимка и опция. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <p>eMAG изисква 240 минути между обработките на фийд №1752. {next>Date.now()&&<>Следващ възможен старт след {when(next)}.</>}</p>
  {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}

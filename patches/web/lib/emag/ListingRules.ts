@@ -16,16 +16,29 @@ export function variantLabel(v:Item){
  if(v.option==="Default Title")return "";
  const opts=v.options;
  if(!opts?.length||!v.option?.trim()||opts.map(x=>x.value).join(" / ")!==v.option||
-  opts.some(o=>!o.value.trim()||!o.name.trim()||/[<>\u0000-\u001f]/.test(o.name+o.value)||/^(Default Title|различни|микс|асорти)$/i.test(o.value.trim())))throw Error("option");
+  opts.some(o=>!o.value.trim()||!o.name.trim()||/[<>\u0000-\u001f]/.test(o.name+o.value)||/^(Default Title|различни|микс|асорти|неуточнен|неуточнена)$/i.test(o.value.trim())))throw Error("option");
  if(!v.variantImage||v.variantImage!==v.images[0])throw Error("photo");
- return opts.map(o=>o.name+" "+o.value).join(", ");
+ return opts.flatMap(o=>{
+  if(o.name==="Модел"){
+   if(v.sku==="164017P"&&o.value==="nah, 55x55 cm"&&v.title.endsWith("Linah"))return ["Размер 55x55 cm"];
+   if(v.title.toLowerCase().includes(o.value.toLowerCase()))return [];
+   if(o.value.startsWith(v.title+", "))return [o.value.slice(v.title.length+2)];
+  }
+  return [o.name+" "+o.value];
+ }).join(", ")||v.option;
 }
 export function descriptionFor(v:Item){
  let text=v.description.trim();
  if(v.option==="Default Title")return text;
  if(/<details\b/i.test(text)){
   const matches=Array.from(text.matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi))
-   .filter(m=>m[1].trim()===v.option||m[1].split(/,\s*/).includes(v.option));
+   .filter(m=>{
+    const names=", "+m[1].replace(/^Вариант:\s*/i,"").trim()+", ";
+    if(names.includes(", "+v.option+", "))return true;
+    return v.options?.length===2&&v.options[0].name==="Цвят"&&v.options[1].name==="Материал"&&
+      names.includes(", "+v.options[0].value+", ")&&(m[2].toLowerCase().includes(v.options[1].value.toLowerCase())||
+       v.options[1].value==="Метал"&&/изработен[аои]? от (?:висококачествена )?стомана/i.test(m[2]));
+   });
   if(matches.length!==1)throw Error("option");
   text=matches[0][2].trim();
  }
