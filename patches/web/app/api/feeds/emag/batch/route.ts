@@ -1,5 +1,5 @@
 import {read,save} from "@/lib/emag/LiveService";
-import {inspect,type Batch} from "@/lib/emag/Batch";
+import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=60;
 const out=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
 export async function GET(){
@@ -9,6 +9,26 @@ export async function GET(){
 export async function POST(req:Request){
  try{
  const {action,codes,approved,finish}=await req.json();
+ if(action==="catalog"){
+  const s=await discover();
+  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x)}))});
+ }
+ if(action==="auto"){
+  const prev=await read<Batch>("listing-queue");
+  if(prev?.until)return out({error:"Има неприключена партида."},409);
+  const s=await discover();
+  if(!("lookup" in s)||s.lookup!=="verified")return out({error:"Няма потвърдена сверка с eMAG."},409);
+  const selected=s.rows.filter(x=>x.match==="new"&&supported(x));
+  if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
+  const x=await inspect(selected.map(v=>v.ean));
+  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku));
+  if(!items.length)return out({error:"Няма продукти, преминали проверките."},409);
+  const latest=await read<Batch>("listing-queue");
+  if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
+  const created=Date.now(),until=created+4*3600000;
+  await save("listing-queue",{created,until,stamp:x.stamp,items,reserved:[...x.reserved,...items]});
+  return out({count:items.length,until});
+ }
  if(action==="finish"){
   const prev=await read<Batch>("listing-queue"),file=await read<{time:number;ids:string[]}>("listing-attempt");
   if(!prev||!file||prev.created!==finish||file.time<prev.created||file.ids.join()!==prev.items.map(b=>b.id).join())return out({error:"Няма потвърдено изтегляне на тази партида."},409);

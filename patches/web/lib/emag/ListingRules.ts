@@ -13,8 +13,8 @@ export const reviewed:Approval[]=[
 ];
 const escape=(x:string)=>x.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 export function listings(registry:Offer[],items:Item[],batch=reviewed){
- if(!registry.length||!batch.length||batch.length>40)throw Error("registry");
- for(const key of ["id","ean","variant","sku"] as const)if(new Set(batch.map(x=>x[key])).size!==batch.length)throw Error("duplicates");
+ if(!registry.length||!batch.length)throw Error("registry");
+ for(const key of ["id","ean","variant","sku"] as const)if(new Set(batch.map(x=>key==="sku"?x.sku.toUpperCase():x[key])).size!==batch.length)throw Error("duplicates");
  const entries=batch.map(b=>{
    const matches=items.filter(x=>x.ean===b.ean);
    if(b.id!==listingId(b.variant)||!valid(b.ean)||matches.length!==1||registry.some(x=>x.offerId===b.id||x.ean===b.ean||x.sku.toUpperCase()===b.sku.toUpperCase()||!!b.pnk&&x.pnk===b.pnk))throw Error("identity");

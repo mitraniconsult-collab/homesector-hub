@@ -5,6 +5,32 @@ import type {Audit} from "@/lib/emag/LiveService";
 const path="/api/feeds/emag/live";
 const fmt=(x:number|null)=>x&&x>0?(x/100).toFixed(2):"—";
 const when=(t:number)=>new Date(t).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"});
+type CatalogData={phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;qty:number;category:string;match?:string;pnk?:string;supported:boolean}[]};
+function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
+ const [data,set]=useState<CatalogData|null>(null);
+ useEffect(()=>{
+ let closed=false,timer:ReturnType<typeof setTimeout>;
+ async function refresh(){
+ try{
+ const r=await fetch("/api/feeds/emag/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"catalog"})});
+ if(!r.ok)throw Error();
+ const x:CatalogData=await r.json();
+ if(closed)return;
+ set(x);
+ if(x.phase==="running")timer=setTimeout(refresh,12000);
+ }catch{if(!closed)set({phase:"failed",scanned:0,rows:[]})}
+ }
+ void refresh();return ()=>{closed=true;clearTimeout(timer)}
+ },[]);
+ if(!data||data.phase==="running")return <p>Проверка на Shopify · {data?.scanned||0} проверени варианта</p>;
+ if(data.phase!=="done")return <p>Проверката е прекъсната. Няма подадени данни от нея.</p>;
+ const pending=data.rows.filter(x=>x.match==="new"&&x.supported);
+ return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.rows.length} за обработка</summary>
+ <p>{when((data.finished||0)*1000)} · Валиден уникален EAN с наличност в България · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
+ <p>{data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · За добавяне на оферта · {data.rows.filter(x=>x.match==="attach").length}</p>
+ {data.lookup==="verified"&&pending.length>0&&<button className="btn" disabled={disabled} onClick={start}>Подготви всички допустими нови продукти</button>}
+ <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Категория</th><th>eMAG</th></tr></thead><tbody>{data.rows.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?"Проверка":x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
+}
 function NewBatch(){
  type B=import("@/lib/emag/ListingRules").Approval;
  type Entry={ean:string;b?:B;capacity?:string;error?:string};
@@ -23,7 +49,8 @@ function NewBatch(){
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
- <p>До 40 EAN на партида. Категории в eMAG — сушилници за дрехи 5five (1658), огледала (3493) и декоративни възглавници (1566) на atmosphera. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <p>Проверка по EAN на групи от 40. Категории в eMAG — сушилници за дрехи 5five (1658), огледала (3493) и декоративни възглавници (1566) на atmosphera. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>
  <button className="btn" disabled={!list.trim()||busy} onClick={()=>submit("preview")}>Преглед на партидата</button>

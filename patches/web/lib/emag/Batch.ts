@@ -4,14 +4,19 @@ import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
 export async function inspect(codes:string[],pending?:Approval[]){
- if(!codes.length||codes.length>40||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
+ if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
  if(!registry?.offers.length||!base||!token)throw Error("configuration");
- const r=await fetch(base+"/emag/live-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({details:true,eans:codes}),signal:AbortSignal.timeout(45000)});
+ const data:{rows:Item[]}={rows:[]};
+ for(let i=0;i<codes.length;i+=40){
+ const group=codes.slice(i,i+40);
+ const r=await fetch(base+"/emag/live-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({details:true,eans:group}),signal:AbortSignal.timeout(45000)});
  if(!r.ok)throw Error("worker");
- const data=await r.json() as {rows:Item[];since:number;count:number};
- if(!data.since||Math.abs(Date.now()-1000*data.since)>60000||data.count!==codes.length)throw Error("read");
+ const part=await r.json() as {rows:Item[];since:number;count:number};
+ if(!part.since||Math.abs(Date.now()-1000*part.since)>60000||part.count!==group.length)throw Error("read");
+ data.rows.push(...part.rows);
+ }
  const current=await read<Batch>("listing-queue");
  const reserved=current?.reserved||reviewed;
  const prior=reserved.filter(x=>!pending?.some(b=>b.ean===x.ean&&b.variant===x.variant&&b.id===x.id));
@@ -50,4 +55,25 @@ export async function inspect(codes:string[],pending?:Approval[]){
  const items=entries.flatMap(x=>x.b?[x.b]:[]);
  const xml=items.length?listings(known,data.rows,items):"";
  return {entries,items,xml,stamp:registry.uploadedAt,reserved,current}
+}
+
+type Candidate={ean:string;title:string;variant:string;sku:string;brand:string;category:string;qty:number;match?:"owned"|"attach"|"hold"|"new";pnk?:string};
+type Scan={phase:string;scanned:number;finished?:number;issues?:Record<string,number>;lookup?:string;rows?:Candidate[]};
+export async function discover(){
+ const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
+ if(!base||!token)throw Error("config");
+ const resp=await fetch(base+"/emag/catalog-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token},signal:AbortSignal.timeout(12000)});
+ if(!resp.ok)throw Error("catalog");
+ const s=await resp.json() as Scan;
+ if(s.phase!=="done")return {phase:s.phase,scanned:s.scanned,rows:[] as Candidate[]};
+ if(!s.rows||!s.finished||Math.abs(Date.now()-s.finished*1000)>21660000)throw Error("expired");
+ const registry=await read<{offers:Offer[]}>("offer-registry"),q=await read<Batch>("listing-queue");
+ if(!registry?.offers.length)throw Error("registry");
+ const known=new Set([...registry.offers.map(x=>x.ean),...added.map(x=>x[1]),...(q?.reserved||reviewed).map(x=>x.ean)]);
+ const rows=s.rows.filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
+ return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
+}
+export function supported(x:Candidate){
+ return x.brand==="5five"&&x.title.startsWith("Сушилник за дрехи ")||
+ x.brand==="atmosphera"&&/^(Огледало|Декоративна възглавница) atmosphera /.test(x.title);
 }
