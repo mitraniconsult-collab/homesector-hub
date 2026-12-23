@@ -11,7 +11,13 @@ export async function POST(req:Request){
  const {action,codes,approved,finish}=await req.json();
  if(action==="catalog"){
   const s=await discover();
-  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x)}))});
+  const candidates=s.rows.filter(supported);
+  const checks=new Map<string,string>();
+  if(candidates.length){
+   const inspection=await inspect(candidates.map(v=>v.ean),undefined,true);
+   for(const e of inspection.entries)checks.set(e.ean,e.b?"ok":e.error||"invalid");
+  }
+  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),check:checks.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");

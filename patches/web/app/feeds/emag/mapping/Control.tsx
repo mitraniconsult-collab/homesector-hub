@@ -5,7 +5,7 @@ import type {Audit} from "@/lib/emag/LiveService";
 const path="/api/feeds/emag/live";
 const fmt=(x:number|null)=>x&&x>0?(x/100).toFixed(2):"—";
 const when=(t:number)=>new Date(t).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"});
-type CatalogData={phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;qty:number;category:string;match?:string;pnk?:string;supported:boolean}[]};
+type CatalogData={phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;qty:number;category:string;match?:string;pnk?:string;check?:string;supported:boolean}[]};
 function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  const [data,set]=useState<CatalogData|null>(null);
  useEffect(()=>{
@@ -27,9 +27,9 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  const pending=data.rows.filter(x=>x.match==="new"&&x.supported);
  return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.rows.length} за обработка</summary>
  <p>{when((data.finished||0)*1000)} · Валиден уникален EAN с наличност в България · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
- <p>{data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · За добавяне на оферта · {data.rows.filter(x=>x.match==="attach").length}</p>
+ <p>{data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · Преминали проверките в Hub · {data.rows.filter(x=>x.check==="ok").length} · За добавяне на оферта · {data.lookup==="verified"?data.rows.filter(x=>x.match==="attach").length:"неизвестно"}</p>
  {data.lookup==="verified"&&pending.length>0&&<button className="btn" disabled={disabled} onClick={start}>Подготви всички допустими нови продукти</button>}
- <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Категория</th><th>eMAG</th></tr></thead><tbody>{data.rows.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?"Проверка":x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
+ <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Категория</th><th>Hub</th><th>eMAG</th></tr></thead><tbody>{data.rows.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{({ok:"Проверен",identity:"Идентификатор",commercial:"Цена или наличност",content:"Снимки или описание",dimensions:"Размери",capacity:"Капацитет",assortment:"Асортимент",product:"Вариант",category:"Марка или SKU"} as Record<string,string>)[x.check||""]||"За категоризация"}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?"Проверка":x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
 }
 function NewBatch(){
  type B=import("@/lib/emag/ListingRules").Approval;
@@ -49,7 +49,7 @@ function NewBatch(){
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
- <p>Проверка по EAN на групи от 40. Категории в eMAG — сушилници за дрехи 5five (1658), огледала (3493) и декоративни възглавници (1566) на atmosphera. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <p>Проверка по EAN на групи от 40. Категории в eMAG — сушилници за дрехи 5five (1658), огледала (3493), декоративни възглавници (1566), свещи (1569) и изкуствени растения (3499) на atmosphera. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
  <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>

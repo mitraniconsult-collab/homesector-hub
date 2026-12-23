@@ -3,7 +3,7 @@ import {listings,listingId,reviewed,type Item,type Approval} from "@/lib/emag/Li
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
-export async function inspect(codes:string[],pending?:Approval[]){
+export async function inspect(codes:string[],pending?:Approval[],reportOnly=false){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
@@ -30,7 +30,8 @@ export async function inspect(codes:string[],pending?:Approval[]){
    const dryer=v.vendor==="5five"&&v.title.startsWith("Сушилник за дрехи ");
    const mirror=v.vendor==="atmosphera"&&v.title.startsWith("Огледало atmosphera ");
    const pillow=v.vendor==="atmosphera"&&v.title.startsWith("Декоративна възглавница atmosphera ");
-   const category=dryer?"1658":mirror?"3493":pillow?"1566":"";
+   const decor=decorCategory(v.vendor,v.title);
+   const category=dryer?"1658":mirror?"3493":pillow?"1566":decor;
    if(!category)throw Error("category");
    const desc=v.description.replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
    let capacity="";
@@ -38,6 +39,9 @@ export async function inspect(codes:string[],pending?:Approval[]){
     const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
     if(!meters||!desc.includes(meters+" м"))throw Error("capacity");
     capacity=meters+" м";
+   }else if(decor){
+    if(!desc.trim()||/асорти|различни видове|микс|различни цветове/i.test(v.title))throw Error("assortment");
+    capacity=decor==="1569"?"Свещи":"Изкуствени растения";
    }else{
     const size=v.title.match(/\b(\d{1,3})(?:\s*[xх×]\s*(\d{1,3}))?\s*(?:cm|см)(?=,|$|\s)/i);
     if(!size||!size[2]&&(!mirror||!/диаметър/i.test(desc))||/козметичн|увеличителн|калъфка|пълнеж за възглавница/i.test(v.title))throw Error("dimensions");
@@ -53,7 +57,7 @@ export async function inspect(codes:string[],pending?:Approval[]){
   }catch(e){return {ean,error:e instanceof Error?e.message:"invalid"}}
  });
  const items=entries.flatMap(x=>x.b?[x.b]:[]);
- const xml=items.length?listings(known,data.rows,items):"";
+ const xml=items.length&&!reportOnly?listings(known,data.rows,items):"";
  return {entries,items,xml,stamp:registry.uploadedAt,reserved,current}
 }
 
@@ -73,7 +77,13 @@ export async function discover(){
  const rows=s.rows.filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
+function decorCategory(brand:string,title:string){
+ if(brand!=="atmosphera")return "";
+ if(/^(?:Ароматна свещ|Свещи? без аромат|Свещ) atmosphera /i.test(title)&&!/LED|електри|батери|поставка|свещник/i.test(title))return "1569";
+ if(/^Изкуствено растение atmosphera /i.test(title))return "3499";
+ return "";
+}
 export function supported(x:Candidate){
- return x.brand==="5five"&&x.title.startsWith("Сушилник за дрехи ")||
+ return !!decorCategory(x.brand,x.title)||x.brand==="5five"&&x.title.startsWith("Сушилник за дрехи ")||
  x.brand==="atmosphera"&&/^(Огледало|Декоративна възглавница) atmosphera /.test(x.title);
 }
