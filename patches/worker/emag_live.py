@@ -18,8 +18,18 @@ DETAILS = QUERY.replace("product{status onlineStoreUrl title}", """
  title image{url} product{status onlineStoreUrl title vendor descriptionHtml images(first:6){nodes{url}}}""")
 
 
+VARIANTS = QUERY.replace("product{status onlineStoreUrl title}", """
+ title selectedOptions{name value} media(first:2){nodes{... on MediaImage{image{url}}}}
+ product{status onlineStoreUrl title vendor descriptionHtml category{fullName} media(first:6){nodes{... on MediaImage{image{url}}}}}""")
+
+
+# Keep the requested query cost bounded even for products with long galleries.
+VARIANTS = VARIANTS.replace("first:100,query:", "first:50,query:")
+
+
 class Batch(BaseModel):
     details: bool = False
+    variantDetails: bool = False
     eans: list[str] = Field(min_length=1, max_length=2500)
 
 
@@ -42,18 +52,26 @@ def extract(data, batch):
             raise ValueError('status')
         cost = item.get('unitCost') or {}
         extra = {}
-        if 'descriptionHtml' in p:
+        if 'descriptionHtml' in p and 'media' not in v:
             extra = dict(vendor=p['vendor'], description=p['descriptionHtml'],
                          web=p['onlineStoreUrl'], option=v['title'],
                          images=list(dict.fromkeys([x['url'] for x in
                             [v['image'], *p['images']['nodes']] if x])))
+        elif 'descriptionHtml' in p:
+            own = [n['image']['url'] for n in v['media']['nodes'] if n.get('image')]
+            shared = [n['image']['url'] for n in p['media']['nodes'] if n.get('image')]
+            extra = dict(vendor=p['vendor'], description=p['descriptionHtml'],
+                         web=p['onlineStoreUrl'], option=v['title'], options=v.get('selectedOptions', []),
+                         category=(p.get('category') or {}).get('fullName') or '',
+                         variantImage=own[0] if own else None,
+                         images=list(dict.fromkeys(own + (shared if v['title'] == 'Default Title' else []))))
         yield dict(**extra, cost=cost.get('amount') if cost.get('currencyCode') == 'EUR' else None,
                    ean=v['barcode'], variant=v['id'].split('/')[-1], sku=v['sku'],
                    title=p['title'], gross=v['price'], taxable=v['taxable'],
                    status=status, online=bool(p['onlineStoreUrl']), qty=qty)
 
 
-def read(cfg, codes, details=False):
+def read(cfg, codes, details=False, variants=False):
     base = 'https://' + cfg['SHOPIFY_STORE'].rstrip('/')
     with requests.Session() as s:
         r = s.post(base + '/admin/oauth/access_token', timeout=10, json={
@@ -67,7 +85,7 @@ def read(cfg, codes, details=False):
             for attempt in range(5):
                 res = s.post(base + '/admin/api/2026-04/graphql.json', timeout=15,
                     headers={'X-Shopify-Access-Token':token},
-                    json={'query':DETAILS if details else QUERY,'variables':{'search':search,'loc':LOCATION}})
+                    json={'query':VARIANTS if variants else DETAILS if details else QUERY,'variables':{'search':search,'loc':LOCATION}})
                 if res.status_code != 429:
                     res.raise_for_status()
                     payload = res.json()
@@ -87,11 +105,11 @@ def install_live(app, auth, config):
     def live(req: Batch, authorization: str | None = Header(default=None)):
         auth(authorization)
         codes = sorted(set(req.eans))
-        if (req.details and len(codes) > 40) or any(not valid(e) for e in codes):
+        if ((req.details or req.variantDetails) and len(codes) > 40) or any(not valid(e) for e in codes):
             raise HTTPException(422, 'Invalid EAN')
         try:
             since = int(time.time())
-            rows = list(read(config(), codes, req.details))
+            rows = list(read(config(), codes, req.details, req.variantDetails))
             return {'since':since, 'count':len(codes), 'rows':rows}
         except Exception as exc:
             raise HTTPException(503, 'Shopify read failed: ' + type(exc).__name__)
