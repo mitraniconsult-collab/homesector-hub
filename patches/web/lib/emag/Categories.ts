@@ -1,6 +1,9 @@
 // eMAG.bg merchant taxonomy verified in Product categories on 23 December 2026.
 // Require BOTH Shopify's taxonomy leaf and a Bulgarian product description in the title.
 export const categoryLabels:Record<string,string>={
+ "1196":"Детски къщи и палатки", "58":"Прахосмукачки", "3256":"Проходилки", "3919":"Интериорни стълби",
+ "1622":"Стъклени чаши", "3644":"Мерителни съдове", "3426":"Организиране и съхранение",
+ "3760":"Аксесоари за маси и столове", "4311":"Калъфки за възглавници", 
  "146": "Тигани",
  "147": "Тенджери",
  "343": "Класически фоторамки",
@@ -70,6 +73,31 @@ export const categoryLabels:Record<string,string>={
  "4324": "Табуретки"
 };
 const rules:[string,string[],RegExp][]=[
+ ["1196",["Play Tents & Tunnels"],/^Детска палатка/iu],
+ ["58",["Upright Vacuums"],/^Прахосмукачка/iu],
+ ["3256",["Baby Walkers"],/проходилка/iu],
+ ["3919",["Step Ladders"],/^Стълба/iu],
+ ["1622",["Drinkware"],/чаши.*стъкло/iu],
+ ["3644",["Kitchen Utensil Sets"],/мерителни купи/iu],
+ ["3426",["Household Storage Baskets","Baskets","Household Drawer Organizer Inserts","Pull-Out Cabinet Organizers","Household Storage Bags","Utility & Storage Carts","Storage Cabinets & Lockers"],/кош|органайзер|чанта за съхранение|кула за съхранение|количка с [0-9]+ нива/iu],
+ ["3760",["Chair & Sofa Cushions"],/^Възглавница за стол/iu],
+ ["4311",["Chair & Sofa Cushion Covers"],/калъфка за (?:външна )?възглавница/iu],
+
+ ["2555",["Household Storage Containers"],/щайга|кутия с 2 чекмеджета/iu],
+ ["2557",["Coat & Hat Racks"],/детски закачалки|детска закачалка/iu],
+ ["1525",["Utility & Storage Carts","Bathroom Cabinets"],/^Етажерка/iu],
+ ["3241",["Bookcases & Standing Shelves"],/^(Детска етажерка|Детски въртящ шкаф)/iu],
+ ["2837",["Tall Bathroom Cabinets"],/^Висока колона 5five Côme/iu],
+ ["2086",["Bathroom Cabinets","Soap & Lotion Dispensers"],/^Стойка за кърпи|дозатора за сапун/iu],
+ ["3510",["Night Lights & Ambient Lighting"],/^Висяща LED лампа/iu],
+ ["366",["Wall Light Fixtures"],/^Лампа atmosphera Adelia/iu],
+ ["1572",["Reed Diffusers","Potpourri"],/подаръчен комплект.*дифузер|ароматизиран подаръчен комплект|ароматни потпури/iu],
+ ["1569",["Candles"],/^(Комплект|Чаени) свещи без аромат/iu],
+ ["1566",["Throw Pillows","Chair & Sofa Cushions"],/^(?:детска възглавница|възглавница за под|сет възглавници)/iu],
+ ["1652",["Trash Cans"],/^Кош 5five[ ,].*\d+\s*(?:l|л)(?:$|[ ,])/iu],
+ ["1585",["Quilts & Comforters"],/^Покривало atmosphera/iu],
+ ["1567",["Decorative Panels","Decorative Trays","Household Storage Containers"],/декоративен панел|декоративно пано|декоративна кутия-книга/iu],
+ ["1567",["Piggy Banks"],/Керамична касичка/iu],
  ["1538",["Coffee Tables","End Tables","Accent Tables","Nesting Tables","Kitchen & Dining Room Tables","Dining Tables"],/^(?:Холна маса|Кафе маса|Помощна маса|Сгъваема (?:бар )?маса|Трапезна маса|Комплект от 2 кафе маси)/iu],
  ["1545",["Coffee Tables","Dining Tables"],/градинска (?:странична )?мас/iu],
  ["4324",["Ottomans"],/(?:пуф|табуретка)/iu],
@@ -142,7 +170,7 @@ export function classify(v:{title:string;category?:string},vendor:string){
  const t=v.title.trim();
  const dryer=vendor==="5five"&&t.startsWith("Сушилник за дрехи ");
  const mirror=vendor==="atmosphera"&&t.startsWith("Огледало atmosphera ");
- const pillow=vendor==="atmosphera"&&t.startsWith("Декоративна възглавница atmosphera ");
+ const pillow=vendor==="atmosphera"&&/^Декоративна възглавница atmosphera(?: |,)/iu.test(t);
  if(dryer&&(!leaf||leaf==="Drying Racks"))return "1658";
  if(mirror&&(!leaf||["Mirrors","Wall Mirrors"].includes(leaf)))return "3493";
  if(pillow&&(!leaf||leaf==="Throw Pillows"))return "1566";

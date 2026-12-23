@@ -1,6 +1,6 @@
 import {read,save} from "@/lib/emag/LiveService";
 import {classify,categoryLabels} from "./Categories";
-import {listings,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
+import {listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
@@ -34,7 +34,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    if(!category||!categoryLabels[category])throw Error("category");
    const dryer=category==="1658",mirror=category==="3493",pillow=category==="1566";
    const option=variantLabel(v);
-   const desc=v.description.replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
+   const desc=descriptionFor(v).replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
    let capacity="";
    if(dryer){
     const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
@@ -46,7 +46,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
     capacity=categoryLabels[category];
    }else{
     const size=v.title.match(/\b(\d{1,3})(?:\s*[xх×]\s*(\d{1,3}))?\s*(?:cm|см)(?=,|$|\s)/i);
-    if(!size||!size[2]&&(!mirror||!/диаметър/i.test(desc))||/козметичн|увеличителн|калъфка|пълнеж за възглавница/i.test(v.title))throw Error("dimensions");
+    if(!size||!size[2]&&(!mirror||!/диаметър/i.test(desc))||/козметичн|увеличителн|^калъфка|пълнеж за възглавница/i.test(v.title))throw Error("dimensions");
     const numbers:string[]=desc.match(/\d+(?:[.,]\d+)?/g)||[];
     const values=size.slice(1).filter(Boolean);
     if(values.some(n=>!numbers.includes(n))||["215582","215524","213854"].includes(v.sku))throw Error("dimensions");

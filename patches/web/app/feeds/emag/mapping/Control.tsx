@@ -40,14 +40,41 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  <span>{visible.length} от {data.rows.length} · {new Set(data.rows.map(x=>x.emag).filter(Boolean)).size} категории с продукти</span></div>
  <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Shopify</th><th>Категория eMAG</th><th>Hub</th><th>Каталог eMAG</th></tr></thead><tbody>{visible.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}{x.option&&<strong> · {x.option}</strong>}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{x.emag?x.emag+" · "+categoryLabels[x.emag]:"—"}</td><td>{reasons[x.check||"missing"]||x.check}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?"Проверка":x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
 }
+function FeedReport(){
+ const [lines,set]=useState<string[]>([]),[busy,toggle]=useState(false);
+ async function open(file?:File){
+  if(!file)return;
+  toggle(true);set([]);
+  try{
+   if(file.size>5000000||!file.name.toLowerCase().endsWith(".xlsx"))throw Error();
+   const XLSX=await import("xlsx");
+   const book=XLSX.read(await file.arrayBuffer(),{type:"array",sheetRows:60,cellHTML:false,cellFormula:false});
+   const result:string[]=[];
+   for(const name of book.SheetNames.slice(0,5)){
+    const sheet=book.Sheets[name];
+    const rows=XLSX.utils.sheet_to_json<string[]>(sheet,{header:1,raw:false,blankrows:false});
+    result.push(name+" · "+rows.length+" видими реда");
+    for(const row of rows.slice(0,35)){
+     result.push(row.filter(Boolean).slice(0,15).map(s=>String(s).replace(/https?:\S+/gi,"[URL]").slice(0,420)).join(" · "));
+    }
+   }
+   set(result);
+  }catch{set(["Отчетът не може да се прочете."])}finally{toggle(false)}
+ }
+ return <details><summary>Диагностика на импорт от eMAG</summary>
+ <p>Показва първите 35 реда на всеки от първите 5 листа. Обработката е локална в браузъра. Файлът не се изпраща и не променя фийда.</p>
+ <label>Отчет от „Детайли“ <input aria-label="Отчет от Детайли" type="file" accept=".xlsx" disabled={busy} onChange={e=>void open(e.target.files?.[0])}/></label>
+ <div style={{maxHeight:320,overflow:"auto",overflowWrap:"anywhere"}}>{lines.map((l,i)=><p key={i}>{l}</p>)}</div></details>
+}
 function NewBatch(){
  type B=import("@/lib/emag/ListingRules").Approval;
  type Entry={ean:string;b?:B;capacity?:string;error?:string};
  const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
+ const [attempt,stamp]=useState("");
  const [active,mark]=useState<{created:number;ids:string[]}|null>(null);
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"Няма активна партида.";
- useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));if(x.until>Date.now())mark(x)}).catch(()=>show("Проверете връзката."))},[]);
+ useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));if(x.until>Date.now()){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
  async function submit(action:string){
  toggle(true);show("");
  try{
@@ -59,6 +86,7 @@ function NewBatch(){
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
  <p>Проверка по EAN на групи от 40. Правила за {Object.keys(categoryLabels).length} категории в eMAG.bg. Вариантите се проверяват със собствена снимка и опция. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>

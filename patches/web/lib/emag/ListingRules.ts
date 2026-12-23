@@ -20,6 +20,17 @@ export function variantLabel(v:Item){
  if(!v.variantImage||v.variantImage!==v.images[0])throw Error("photo");
  return opts.map(o=>o.name+" "+o.value).join(", ");
 }
+export function descriptionFor(v:Item){
+ let text=v.description.trim();
+ if(v.option==="Default Title")return text;
+ if(/<details\b/i.test(text)){
+  const matches=Array.from(text.matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi))
+   .filter(m=>m[1].trim()===v.option||m[1].split(/,\s*/).includes(v.option));
+  if(matches.length!==1)throw Error("option");
+  text=matches[0][2].trim();
+ }
+ return text.replace(/Изберете <strong>Бял<\/strong> или <strong>Златист<\/strong> от опцията „Цвят“\.\s*/g,"");
+}
 export function listings(registry:Offer[],items:Item[],batch=reviewed){
  if(!registry.length||!batch.length)throw Error("registry");
  for(const key of ["id","ean","variant","sku"] as const)if(new Set(batch.map(x=>key==="sku"?x.sku.toUpperCase():x[key])).size!==batch.length)throw Error("duplicates");
@@ -36,10 +47,11 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    if(title.length>255)throw Error("longTitle");
    const gross=cents(v.gross),net=Math.round(gross*5/6);
    if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100)||!Number.isSafeInteger(v.qty)||!v.qty||v.qty<1||v.qty>b.units)throw Error("commercial");
-   if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com")||!v.description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(v.description))throw Error("content");
+   const description=descriptionFor(v);
+   if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com")||!description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(description))throw Error("content");
    const web=new URL(v.web);
    if(label)web.searchParams.set("variant",v.variant);
-   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+v.description:v.description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(2),stock:String(v.qty)};
+   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+description:description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(2),stock:String(v.qty)};
    if(b.pnk)fields.part_number_key=b.pnk;
    return "<product>"+Object.entries(fields).map(([k,val])=>"<"+k+">"+escape(val)+"</"+k+">").join("")+"</product>"
  });
