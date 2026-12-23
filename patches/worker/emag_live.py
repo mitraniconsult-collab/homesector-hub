@@ -20,7 +20,7 @@ DETAILS = QUERY.replace("product{status onlineStoreUrl title}", """
 
 VARIANTS = QUERY.replace("product{status onlineStoreUrl title}", """
  title selectedOptions{name value} media(first:2){nodes{... on MediaImage{image{url}}}}
- product{status onlineStoreUrl title vendor descriptionHtml category{fullName} media(first:6){nodes{... on MediaImage{image{url}}}}}""")
+ product{status onlineStoreUrl title vendor descriptionHtml category{fullName} media(first:6){nodes{... on MediaImage{alt image{url}}}}}""")
 
 
 # Keep the requested query cost bounded even for products with long galleries.
@@ -60,6 +60,16 @@ def extract(data, batch):
         elif 'descriptionHtml' in p:
             own = [n['image']['url'] for n in v['media']['nodes'] if n.get('image')]
             shared = [n['image']['url'] for n in p['media']['nodes'] if n.get('image')]
+            # Accept a gallery fallback only with a unique, explicit SKU and exact colour.
+            if not own and v['sku'] and v.get('selectedOptions') == [{'name':'Цвят','value':v['title']}]:
+                import re
+                def token(value, text):
+                    return re.search(r'(?<![\w-])' + re.escape(value) + r'(?![\w-])', text, re.I)
+                matches = [n for n in p['media']['nodes'] if n.get('image')
+                    and re.search(r'\bSKU\s*[:#]?\s*' + re.escape(v['sku']) + r'(?![\w-])', n.get('alt') or '', re.I)
+                    and token(v['title'], n['alt']) and len(re.findall(r'\bSKU\b', n['alt'], re.I)) == 1]
+                if len(matches) == 1:
+                    own = [matches[0]['image']['url']]
             extra = dict(vendor=p['vendor'], description=p['descriptionHtml'],
                          web=p['onlineStoreUrl'], option=v['title'], options=v.get('selectedOptions', []),
                          category=(p.get('category') or {}).get('fullName') or '',
