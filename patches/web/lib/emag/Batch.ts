@@ -1,5 +1,6 @@
 import {read,save} from "@/lib/emag/LiveService";
-import {listings,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
+import {classify,categoryLabels} from "./Categories";
+import {listings,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
@@ -8,10 +9,11 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
  if(!registry?.offers.length||!base||!token)throw Error("configuration");
+ const legacy=!!pending?.some(b=>!b.version);
  const data:{rows:Item[]}={rows:[]};
  for(let i=0;i<codes.length;i+=40){
  const group=codes.slice(i,i+40);
- const r=await fetch(base+"/emag/live-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({details:true,eans:group}),signal:AbortSignal.timeout(45000)});
+ const r=await fetch(base+"/emag/live-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({details:true,variantDetails:!legacy,eans:group}),signal:AbortSignal.timeout(45000)});
  if(!r.ok)throw Error("worker");
  const part=await r.json() as {rows:Item[];since:number;count:number};
  if(!part.since||Math.abs(Date.now()-1000*part.since)>60000||part.count!==group.length)throw Error("read");
@@ -26,22 +28,22 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    const matches=data.rows.filter(x=>x.ean===ean);
    if(matches.length!==1)throw Error("identity");
    const v=matches[0];
-   if(!v.sku?.trim()||!v.vendor?.trim())throw Error("category");
-   const dryer=v.vendor==="5five"&&v.title.startsWith("Сушилник за дрехи ");
-   const mirror=v.vendor==="atmosphera"&&v.title.startsWith("Огледало atmosphera ");
-   const pillow=v.vendor==="atmosphera"&&v.title.startsWith("Декоративна възглавница atmosphera ");
-   const decor=decorCategory(v.vendor,v.title);
-   const category=dryer?"1658":mirror?"3493":pillow?"1566":decor;
-   if(!category)throw Error("category");
+   if(!v.sku?.trim())throw Error("sku");
+   if(!v.vendor?.trim())throw Error("category");
+   const category=legacy?pending?.find(b=>b.ean===ean)?.category:classify(v,v.vendor);
+   if(!category||!categoryLabels[category])throw Error("category");
+   const dryer=category==="1658",mirror=category==="3493",pillow=category==="1566";
+   const option=variantLabel(v);
    const desc=v.description.replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
    let capacity="";
    if(dryer){
     const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
     if(!meters||!desc.includes(meters+" м"))throw Error("capacity");
     capacity=meters+" м";
-   }else if(decor){
-    if(!desc.trim()||/асорти|различни видове|микс|различни цветове/i.test(v.title))throw Error("assortment");
-    capacity=decor==="1569"?"Свещи":"Изкуствени растения";
+   }else if(!mirror&&!pillow){
+    if(!desc.trim())throw Error("content");
+    if(/асорти|различни видове|микс|различни цветове/i.test(v.title))throw Error("assortment");
+    capacity=categoryLabels[category];
    }else{
     const size=v.title.match(/\b(\d{1,3})(?:\s*[xх×]\s*(\d{1,3}))?\s*(?:cm|см)(?=,|$|\s)/i);
     if(!size||!size[2]&&(!mirror||!/диаметър/i.test(desc))||/козметичн|увеличителн|калъфка|пълнеж за възглавница/i.test(v.title))throw Error("dimensions");
@@ -50,7 +52,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
     if(values.some(n=>!numbers.includes(n))||["215582","215524","213854"].includes(v.sku))throw Error("dimensions");
     capacity=values.join(" × ")+" см";
    }
-   const b:Approval=pending?.find(x=>x.ean===ean)??{id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   const b:Approval=pending?.find(x=>x.ean===ean)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    listings(known,data.rows,[b]);
    return {ean,b,capacity};
@@ -77,13 +79,4 @@ export async function discover(){
  const rows=s.rows.filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
-function decorCategory(brand:string,title:string){
- if(brand!=="atmosphera")return "";
- if(/^(?:Ароматна свещ|Свещи? без аромат|Свещ) atmosphera /i.test(title)&&!/LED|електри|батери|поставка|свещник/i.test(title))return "1569";
- if(/^Изкуствено растение atmosphera /i.test(title))return "3499";
- return "";
-}
-export function supported(x:Candidate){
- return !!decorCategory(x.brand,x.title)||x.brand==="5five"&&x.title.startsWith("Сушилник за дрехи ")||
- x.brand==="atmosphera"&&/^(Огледало|Декоративна възглавница) atmosphera /.test(x.title);
-}
+export function supported(x:Candidate){return !!classify(x,x.brand)}

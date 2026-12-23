@@ -1,6 +1,7 @@
 import {read,save} from "@/lib/emag/LiveService";
+import {classify} from "@/lib/emag/Categories";
 import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
-export const maxDuration=60;
+export const maxDuration=120;
 const out=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
 export async function GET(){
  const q=await read<Batch>("listing-queue");
@@ -13,11 +14,16 @@ export async function POST(req:Request){
   const s=await discover();
   const candidates=s.rows.filter(supported);
   const checks=new Map<string,string>();
+  const options=new Map<string,string>();
   if(candidates.length){
    const inspection=await inspect(candidates.map(v=>v.ean),undefined,true);
-   for(const e of inspection.entries)checks.set(e.ean,e.b?"ok":e.error||"invalid");
+   for(const e of inspection.entries){
+    const row=candidates.find(x=>x.ean===e.ean);
+    if(e.b?.option)options.set(e.ean,e.b.option);
+    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?"ok":"changed"):e.error||"invalid");
+   }
   }
-  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),check:checks.get(x.ean)}))});
+  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");
@@ -27,7 +33,7 @@ export async function POST(req:Request){
   const selected=s.rows.filter(x=>x.match==="new"&&supported(x));
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
   const x=await inspect(selected.map(v=>v.ean));
-  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku));
+  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
   if(!items.length)return out({error:"Няма продукти, преминали проверките."},409);
   const latest=await read<Batch>("listing-queue");
   if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
