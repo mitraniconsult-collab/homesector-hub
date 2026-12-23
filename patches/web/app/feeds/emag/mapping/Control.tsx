@@ -9,24 +9,26 @@ function NewBatch(){
  type B=import("@/lib/emag/ListingRules").Approval;
  type Entry={ean:string;b?:B;capacity?:string;error?:string};
  const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
+ const [active,mark]=useState<{created:number;ids:string[]}|null>(null);
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):"Няма активна партида.";
- useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>show(status(x))).catch(()=>show("Проверете връзката."))},[]);
+ useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));if(x.until>Date.now())mark(x)}).catch(()=>show("Проверете връзката."))},[]);
  async function submit(action:string){
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
- const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,approved:entries.map(x=>x.b)})});
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
- if(action==="preview")update(q.entries);else {update([]);change("");show(status(q))}
+ if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="finish")mark(null);else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
- <p>До 40 EAN на партида. Настроена категория 1658 — сушилници за дрехи 5five с капацитет в метри. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ <p>До 40 EAN на партида. Категории в eMAG — сушилници за дрехи 5five (1658), огледала (3493) и декоративни възглавници (1566) на atmosphera. Проверете в общия каталог за съществуващ продукт преди включване. XML е достъпен 4 часа. Импортът се стартира от eMAG.</p>
+ {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>
  <button className="btn" disabled={!list.trim()||busy} onClick={()=>submit("preview")}>Преглед на партидата</button>
  <p role="status">{note}</p>
- {entries.map(x=><p key={x.ean}>{x.ean} · {x.b?x.b.phrase+" · "+x.capacity+" м · "+(x.b.gross/100).toFixed(2)+" € · "+x.b.units+" бр. · №"+x.b.id:"Спрян · "+x.error}</p>)}
+ {entries.map(x=><p key={x.ean}>{x.ean} · {x.b?x.b.phrase+" · "+x.capacity+" · категория "+x.b.category+" · "+(x.b.gross/100).toFixed(2)+" € · "+x.b.units+" бр. · №"+x.b.id:"Спрян · "+x.error}</p>)}
  {entries.length>0&&entries.every(x=>x.b)&&<><label><input type="checkbox" checked={confirmed} onChange={e=>check(e.target.checked)}/> Проверих баркодовете в eMAG и категорията. След импорта проверявам характеристиките и GPSR преди публикуване.</label><button className="btn" disabled={!confirmed||busy} onClick={()=>submit("queue")}>Подготви XML за eMAG</button></>}
  </details>
 }

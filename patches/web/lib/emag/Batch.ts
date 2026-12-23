@@ -21,11 +21,28 @@ export async function inspect(codes:string[],pending?:Approval[]){
    const matches=data.rows.filter(x=>x.ean===ean);
    if(matches.length!==1)throw Error("identity");
    const v=matches[0];
-   if(!v.sku?.trim()||!v.vendor?.trim()||!v.title.startsWith("Сушилник за дрехи ")||v.vendor!=="5five")throw Error("category");
-   const capacity=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
-   if(!capacity||!v.description.includes(capacity+" м"))throw Error("capacity");
-   const b:Approval=pending?.find(x=>x.ean===ean)??{id:listingId(v.variant),variant:v.variant,category:"1658",sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
-   if(b.phrase!==v.title)throw Error("product");
+   if(!v.sku?.trim()||!v.vendor?.trim())throw Error("category");
+   const dryer=v.vendor==="5five"&&v.title.startsWith("Сушилник за дрехи ");
+   const mirror=v.vendor==="atmosphera"&&v.title.startsWith("Огледало atmosphera ");
+   const pillow=v.vendor==="atmosphera"&&v.title.startsWith("Декоративна възглавница atmosphera ");
+   const category=dryer?"1658":mirror?"3493":pillow?"1566":"";
+   if(!category)throw Error("category");
+   const desc=v.description.replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
+   let capacity="";
+   if(dryer){
+    const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
+    if(!meters||!desc.includes(meters+" м"))throw Error("capacity");
+    capacity=meters+" м";
+   }else{
+    const size=v.title.match(/\b(\d{1,3})(?:\s*[xх×]\s*(\d{1,3}))?\s*(?:cm|см)(?=,|$|\s)/i);
+    if(!size||!size[2]&&(!mirror||!/диаметър/i.test(desc))||/козметичн|увеличителн|калъфка|пълнеж за възглавница/i.test(v.title))throw Error("dimensions");
+    const numbers:string[]=desc.match(/\d+(?:[.,]\d+)?/g)||[];
+    const values=size.slice(1).filter(Boolean);
+    if(values.some(n=>!numbers.includes(n))||["215582","215524","213854"].includes(v.sku))throw Error("dimensions");
+    capacity=values.join(" × ")+" см";
+   }
+   const b:Approval=pending?.find(x=>x.ean===ean)??{id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   if(b.category!==category||b.phrase!==v.title)throw Error("product");
    listings(known,data.rows,[b]);
    return {ean,b,capacity};
   }catch(e){return {ean,error:e instanceof Error?e.message:"invalid"}}
