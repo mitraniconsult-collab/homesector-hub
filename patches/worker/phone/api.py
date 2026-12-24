@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from .adapters import Shopify, Eleven, verify, variables
 from .engine import Engine
 from .simulation import Simulator, run
+from .task_drafts import DraftStore, TaskDraft, TaskConflict
 
 log=logging.getLogger("phone")
 mode=os.getenv("PHONE_MODE","simulation")
@@ -212,6 +213,41 @@ async def control(req:Request):
     if token:
         response.set_cookie("phone_demo",token,httponly=True,secure=req.url.scheme=="https",samesite="strict",max_age=3600)
     return response
+
+
+def draft_access(req):
+    # Separate scope from PHONE_API_TOKEN. Disabled by default, including public demo and pilot.
+    if demo or mode != "simulation" or os.getenv("PHONE_TASK_DRAFTS") != "enabled":
+        raise HTTPException(404)
+    token = os.getenv("PHONE_TASK_TOKEN", "")
+    if len(token) < 32 or token == os.getenv("PHONE_API_TOKEN") or not hmac.compare_digest(
+            req.headers.get("authorization", ""), "Bearer " + token):
+        raise HTTPException(401)
+    limit(req, "task_drafts", 20)
+    return DraftStore(base / "task-drafts.db")
+
+
+@app.post("/api/phone/tasks/drafts")
+async def create_task_draft(req: Request):
+    store = draft_access(req)
+    if req.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
+        raise HTTPException(415)
+    draft = TaskDraft.model_validate_json(await raw_body(req, 2048))
+    try:
+        return await run_in_threadpool(store.create, draft)
+    except TaskConflict:
+        raise HTTPException(409)
+    except OverflowError:
+        raise HTTPException(429)
+
+
+@app.get("/api/phone/tasks/drafts/{task_id}")
+async def get_task_draft(task_id: str, req: Request):
+    store = draft_access(req)
+    result = await run_in_threadpool(store.get, task_id)
+    if not result:
+        raise HTTPException(404)
+    return result
 
 
 if demo:
