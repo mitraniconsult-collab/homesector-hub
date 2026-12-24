@@ -4,7 +4,7 @@ import time
 from datetime import date, timedelta
 from decimal import Decimal
 from fastapi import Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 COUNTRIES = {'Bulgaria':'bg','Greece':'gr','Romania':'ro','Hungary':'hu'}
 CATALOG = """query Catalog($after:String){
@@ -19,6 +19,7 @@ _lock=threading.Lock()
 
 class Window(BaseModel):
     end: date
+    handles: list[str] = Field(default_factory=list,max_length=1000)
 
 ORDERS = """query Demand($after:String,$q:String!){
  orders(first:25,query:$q,sortKey:CREATED_AT,after:$after){
@@ -66,7 +67,23 @@ def demand(query,end):
     else: raise ValueError('limit')
     return rows,{m:{'net':float(v),'orders':len(order_sets[m])} for m,v in totals.items()}
 
-def metrics(query,end):
+def unpack(c):
+    items=[p for p in c['products']['nodes'] if p['status']=='ACTIVE']
+    return {'title':c['title'],'sample':len(items),'stock':sum((p.get('totalInventory') or 0)>0 for p in items),'sales':{}}
+
+def missing_categories(query,handles):
+    found={}
+    for i in range(0,len(handles),25):
+        variables={'h'+str(k):h for k,h in enumerate(handles[i:i+25])}
+        params=','.join('$'+k+':String!' for k in variables)
+        selections=' '.join(k+':collectionByIdentifier(identifier:{handle:$'+k+'}){handle title products(first:5,sortKey:BEST_SELLING){nodes{status totalInventory}}}' for k in variables)
+        result=query('query Exact('+params+'){'+selections+'}',variables)
+        for value in result.values():
+            if value and value['handle'] in variables.values():
+                found[value['handle']]=unpack(value)
+    return found
+
+def metrics(query,end,handles=()):
     cats={}
     cursor=None
     for _ in range(40):
@@ -75,14 +92,16 @@ def metrics(query,end):
             raise ValueError('currency')
         page=result['collections']
         for c in page['nodes']:
-            items=[p for p in c['products']['nodes'] if p['status']=='ACTIVE']
-            cats[c['handle']]={'title':c['title'],'sample':len(items),
-                'stock':sum((p.get('totalInventory') or 0)>0 for p in items),'sales':{}}
+            cats[c['handle']]=unpack(c)
         if not page['pageInfo']['hasNextPage']:
             break
         cursor=page['pageInfo']['endCursor']
     else:
         raise ValueError('catalog limit')
+    try:
+        cats.update(missing_categories(query,sorted(set(handles)-set(cats))))
+    except Exception:
+        pass
     status='ok'
     totals={}
     partial=set()
@@ -114,7 +133,9 @@ def metrics(query,end):
                 if not p: continue
                 groups=p['collections']
                 key=p['id'].split('/')[-1]
-                links[key]={v['handle'] for v in groups['nodes'] if v['handle'] in cats}
+                links[key]={v['handle'] for v in groups['nodes']}
+                for h in links[key]:
+                    if h not in cats:cats[h]={'title':h,'sample':0,'stock':0,'sales':{}}
                 if groups['pageInfo']['hasNextPage']: partial.add(key)
         for row in rows:
             m=COUNTRIES.get(row.get('shipping_country'))
@@ -134,7 +155,7 @@ def metrics(query,end):
         for c in cats.values():c['sales']={}
     return {'categories':cats,'status':status,'unmapped':len(partial),'totals':totals}
 
-def get_data(cfg,end):
+def get_data(cfg,end,handles,extra=False):
     import requests
     base='https://'+cfg['SHOPIFY_STORE'].rstrip('/')
     with requests.Session() as session:
@@ -160,7 +181,7 @@ def get_data(cfg,end):
                     raise PermissionError()
                 raise ValueError('graphql')
             raise TimeoutError()
-        return metrics(query,end)
+        return missing_categories(query,handles) if extra else metrics(query,end,handles)
 
 def install_sales(app,auth,config):
     @app.post('/seo/categories')
@@ -168,11 +189,23 @@ def install_sales(app,auth,config):
         auth(authorization)
         if req.end>date.today() or req.end<date(2026,12,8):
             raise HTTPException(400,'Date out of range')
+        handles={h for h in req.handles if 0<len(h)<=255 and '/' not in h}
         with _lock:
             if _cache.get('end')==req.end and time.monotonic()<_cache['until']:
+                # All sold product memberships were already mapped. Supplement
+                # only missing catalog metadata on subsequent market requests.
+                remaining=sorted(handles-_cache['checked'])
+                if remaining:
+                    try:
+                        new=get_data(config(),req.end,remaining,True)
+                        for h,item in new.items():
+                            item['sales']=_cache['data']['categories'].get(h,{}).get('sales',{})
+                            _cache['data']['categories'][h]=item
+                        _cache['checked'].update(remaining)
+                    except Exception:pass
                 return _cache['data']
-            try:data=get_data(config(),req.end)
+            try:data=get_data(config(),req.end,handles)
             except Exception:
                 raise HTTPException(502,'Catalog unavailable')
-            _cache.update(end=req.end,until=time.monotonic()+(600 if data['status']=='ok' else 60),data=data)
+            _cache.update(end=req.end,checked=handles|set(data['categories']),until=time.monotonic()+(600 if data['status'] in ('ok','demand') else 60),data=data)
             return data

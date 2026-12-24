@@ -63,10 +63,11 @@ export async function analytics(bearer:string,m:string,startDate:string,endDate:
  }
  throw Error('limit')
 }
-export async function commerce(end:string):Promise<Shop>{
+export async function commerce(end:string,m:string,pages:Row[]):Promise<Shop>{
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,''),token=process.env.HUB_WORKER_TOKEN
  if(!base||!token)throw Error('worker')
- const res=await fetch(base+'/seo/categories',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({end}),cache:'no-store',signal:AbortSignal.timeout(90000)})
+ const handles=Array.from(new Set(pages.map(r=>handle(r.keys[0],m)).filter(Boolean))).slice(0,1000)
+ const res=await fetch(base+'/seo/categories',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({end,handles}),cache:'no-store',signal:AbortSignal.timeout(90000)})
  if(!res.ok)throw Error('worker '+res.status)
  return res.json()
 }

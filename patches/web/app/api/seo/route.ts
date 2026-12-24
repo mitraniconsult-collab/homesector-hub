@@ -56,7 +56,7 @@ export async function POST(req:NextRequest){
  if(!cfg){errors.push('Свържете GA4');return null}
  return analytics(await access(cfg),m,shift(end,-27),end)})().catch(e=>{
  errors.push(e.message==='stream'?'GA4 · няма поток за домейна':e.message==='ambiguous'?'GA4 · няколко профила за домейна':/^GA4 [0-9]+$/.test(e.message)?e.message:'GA4 · проверете достъпа');return null}),
- commerce(end).catch(e=>{errors.push('Shopify · '+(/^worker [0-9]+$/.test(e.message)?e.message:'липсва отговор'));return null})])
+ commerce(end,m,datasets[1]).catch(e=>{errors.push('Shopify · '+(/^worker [0-9]+$/.test(e.message)?e.message:'липсва отговор'));return null})])
  const report={...analyze(m,datasets,end),priority:rank(m,datasets[1],datasets[3],ga,shop,errors)}
  if(Buffer.byteLength(JSON.stringify(report))>4100000)return json({error:'Отчетът надхвърля лимита за пренос.'},413)
  return json(report)
