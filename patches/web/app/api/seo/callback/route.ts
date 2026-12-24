@@ -5,7 +5,7 @@ export async function GET(req:NextRequest){
  let status='connected'
  try{await connect(req)}catch(e){
  const message=e instanceof Error?e.message:''
- status=['temporary','domains','scope','oauth','state','sites'].includes(message)?message:'failed'
+ status=['temporary','domains','scope','oauth','state','sites','ga4'].includes(message)?message:'failed'
  }
  const r=NextResponse.redirect(origin+'/seo?status='+status,303)
  r.headers.set('Referrer-Policy','no-referrer')

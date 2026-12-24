@@ -1,0 +1,124 @@
+import type {Row} from './seoAnalysis'
+type Sales={net:number;orders:number}
+type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
+type Shop={categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
+type Entry={path:string;sessions:number;purchases:number;revenue:number}
+type Analytics={id:string;rows:Entry[];limited:boolean}
+type DataStream={webStreamData?:{defaultUri?:string}}
+type Account={propertySummaries?:{property:string;displayName:string}[]}
+
+async function google(bearer:string,url:string,body?:object){
+ const r=await fetch(url,{headers:{Authorization:'Bearer '+bearer,'Content-Type':'application/json'},cache:'no-store',signal:AbortSignal.timeout(20000),...(body?{method:'POST',body:JSON.stringify(body)}:{})})
+ if(!r.ok)throw Error('GA4 '+r.status)
+ return r.json()
+}
+export async function discover(bearer:string){
+ const base='https://analyticsadmin.googleapis.com/v1beta/'
+ const properties=new Map<string,string>()
+ let page=''
+ do{
+ const result=await google(bearer,base+'accountSummaries?pageSize=200&pageToken='+encodeURIComponent(page))
+ for(const a of (result.accountSummaries||[]) as Account[])for(const p of a.propertySummaries||[]){
+ if(/^properties\/\d+$/.test(p.property))properties.set(p.property,p.displayName)
+ }
+ page=result.nextPageToken||''
+ }while(page)
+ const matches:Record<string,string[]>={}
+ for(const [property,name] of properties){
+ if(properties.size>15&&!/homesector|home sector/i.test(name))continue
+ const result=await google(bearer,base+property+'/dataStreams?pageSize=200')
+ for(const d of (result.dataStreams||[]) as DataStream[]){
+ const uri=d.webStreamData?.defaultUri
+ if(!uri)continue
+ let host=''
+ try{host=new URL(uri).hostname.replace(/^www\./,'')}catch{continue}
+ const m=/^homesector\.(bg|gr|ro|hu)$/.exec(host)?.[1]
+ if(!m)continue
+ const list=matches[m]??=[],id=property.split('/')[1]
+ if(!list.includes(id))list.push(id)
+ }}
+ return matches
+}
+export async function analytics(bearer:string,m:string,startDate:string,endDate:string){
+ const ids=(await discover(bearer))[m]||[]
+ if(ids.length!==1)throw Error(ids.length?'ambiguous':'stream')
+ const id=ids[0]
+ const rows:Entry[]=[]
+ let limited=false
+ const exact=(fieldName:string,value:string)=>({filter:{fieldName,stringFilter:{matchType:'EXACT',value}}})
+ for(let offset=0;offset<100000;offset+=10000){
+ const response=await google(bearer,'https://analyticsdata.googleapis.com/v1beta/properties/'+id+':runReport',{
+ dateRanges:[{startDate,endDate}],currencyCode:'EUR',
+ dimensions:[{name:'landingPage'}],metrics:['sessions','ecommercePurchases','purchaseRevenue'].map(name=>({name})),
+ dimensionFilter:{andGroup:{expressions:[
+ {filter:{fieldName:'hostName',inListFilter:{values:['homesector.'+m,'www.homesector.'+m]}}},
+ exact('sessionSource','google'),exact('sessionMedium','organic')]}},
+ orderBys:[{dimension:{dimensionName:'landingPage'}}],limit:'10000',offset:String(offset)})
+ if(response.metadata?.subjectToThresholding||response.metadata?.dataLossFromOtherRow||response.metadata?.samplingMetadatas?.length)limited=true
+ for(const x of response.rows||[]){
+ const [sessions,purchases,revenue]=x.metricValues.map((v:{value:string})=>Number(v.value))
+ rows.push({path:x.dimensionValues[0].value,sessions,purchases,revenue})
+ }
+ if(rows.length>=(response.rowCount||0))return {rows,limited,id}
+ }
+ throw Error('limit')
+}
+export async function commerce(end:string):Promise<Shop>{
+ const base=process.env.HUB_WORKER_URL?.replace(/\/$/,''),token=process.env.HUB_WORKER_TOKEN
+ if(!base||!token)throw Error('worker')
+ const res=await fetch(base+'/seo/categories',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({end}),cache:'no-store',signal:AbortSignal.timeout(90000)})
+ if(!res.ok)throw Error('worker '+res.status)
+ return res.json()
+}
+function handle(url:string,m:string){
+ try{
+ const u=new URL(url,'https://homesector.'+m)
+ if(u.hostname.replace(/^www\./,'')!=='homesector.'+m)return ''
+ const match=/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?collections\/([^/]+)\/?$/i.exec(u.pathname)
+ return match?decodeURIComponent(match[1]).toLowerCase():''
+ }catch{return ''}
+}
+const round=(v:number)=>Math.round(v*100)/100
+export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Shop|null,errors:string[]){
+ const source=new Map<string,{clicks:number;impressions:number;pos:number;chance:number;sessions:number;purchases:number;revenue:number;query:string;top:number}>()
+ function slot(h:string){
+ if(!source.has(h))source.set(h,{clicks:0,impressions:0,pos:0,chance:0,sessions:0,purchases:0,revenue:0,query:'',top:0})
+ return source.get(h)!
+ }
+ for(const r of pages){
+ const h=handle(r.keys[0],m);if(!h)continue
+ const a=slot(h);a.clicks+=r.clicks;a.impressions+=r.impressions;a.pos+=r.impressions*(r.position||0)
+ }
+ for(const r of pairs){
+ const h=handle(r.keys[1],m),q=r.keys[0],p=r.position||0
+ if(!h||p<4||p>15||/home[ .-]*sector|хоум[ .-]*сектор/i.test(q))continue
+ const a=slot(h);a.chance+=r.impressions
+ if(a.top<r.impressions){a.top=r.impressions;a.query=q}
+ }
+ for(const r of ga?.rows||[]){
+ const h=handle(r.path,m);if(!h)continue
+ const a=slot(h);a.sessions+=r.sessions;a.purchases+=r.purchases;a.revenue+=r.revenue
+ }
+ const catalog=new Map(Object.entries(shop?.categories||{}).map(([h,v])=>[h.toLowerCase(),v]))
+ const hasSales=shop?.status==='ok'||shop?.status==='demand'
+ const rows=Array.from(source,([handle,a])=>{
+ const c=catalog.get(handle),s=c?.sales[m]
+ const net=hasSales&&c?s?.net??0:null,orders=hasSales&&c?s?.orders??0:null
+ return {handle,title:c?.title||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
+ chance:a.chance,query:a.query,sessions:ga?a.sessions:null,purchases:ga?a.purchases:null,revenue:ga?round(a.revenue):null,
+ net,orders,stock:c?.sample?c.stock+'/'+c.sample:'—',score:0,action:''}
+ }).filter(r=>r.handle!=='all'&&r.handle!=='allproducts'&&(r.impressions||r.sessions||r.chance))
+ const best=(f:(r:typeof rows[number])=>number)=>Math.max(1,...rows.map(f))
+ const imp=best(r=>r.chance),traffic=best(r=>r.sessions||0),rev=best(r=>r.revenue||0),sales=best(r=>r.net||0)
+ const scale=(value:number,max:number)=>Math.log1p(Math.max(0,value))/Math.log1p(max)
+ for(const r of rows){
+ const demand=scale(r.chance,imp),commercial=scale(r.net||0,sales)
+ r.score=round(45*demand+15*scale(r.sessions||0,traffic)+20*scale(r.revenue||0,rev)+20*commercial)
+ r.action=!catalog.has(r.handle)?'Свери URL':r.stock.startsWith('0/')?'Провери наличност':r.chance>0&&r.position!==null&&r.position<=5?'Подобри CTR':r.chance>0?'Подсили категорията':(r.sessions||0)>20&&!r.purchases?'Провери конверсията':'Наблюдавай'
+ }
+ rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
+ if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
+ return {rows,errors,id:ga?.id,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
+ gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
+ shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
+}

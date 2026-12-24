@@ -1,0 +1,35 @@
+'use client'
+import {useState} from 'react'
+import type {rank} from '@/lib/seoCommerce'
+type Priority=ReturnType<typeof rank>
+const money=(n:number|null|undefined)=>n==null?'—':n.toLocaleString('bg-BG',{style:'currency',currency:'EUR'})
+export default function Priorities({data:d,market}:{data:Priority;market:string}){
+ const [term,filter]=useState(''),[sort,order]=useState('score')
+ const rows=d.rows.filter(r=>(r.handle+' '+r.title+' '+r.query).toLowerCase().includes(term.toLowerCase()))
+ const value=(r:Priority['rows'][number])=>sort==='net'?r.net:sort==='revenue'?r.revenue:sort==='chance'?r.chance:sort==='sessions'?r.sessions:r.score
+ rows.sort((a,b)=>(value(b)??-Infinity)-(value(a)??-Infinity))
+ const label=d.kind==='demand'?'Артикули след отстъпки':'Нетни продажби'
+ return <section className="priorities">
+ <small>SEO / {market.toUpperCase()} · 28 ДНИ</small><h2>Категории с потенциал за продажби</h2>
+ {!!d.errors.length&&<p role="alert">Частични данни · {d.errors.join(' · ')}. Оценката включва само наличните показатели.</p>}
+ <div className="pStats">
+ <div>Google Organic · GA4<strong>{d.gaSessions??'—'} сесии</strong>{d.gaPurchases??'—'} покупки · {money(d.gaRevenue)}</div>
+ <div>Shopify · {label}<strong>{money(d.shopTotal?.net)}</strong>{d.shopTotal?.orders??'—'} поръчки по държава за доставка</div>
+ <div>Категории в Shopify<strong>{d.matched} / {d.rows.length}</strong>съвпадат по адрес</div>
+ </div>
+ {d.limited&&<p>GA4 отчита ограничения или извадка от данните.</p>}
+ {d.gaSessions===0&&<p role="alert">Няма отчетени сесии от Google Organic. Проверете проследяването за този домейн.</p>}
+ <div className="seoBar"><input placeholder="Категория или заявка" aria-label="Категория или заявка" value={term} onChange={e=>filter(e.target.value)}/>
+ <select aria-label="Сортиране" value={sort} onChange={e=>order(e.target.value)}>
+ <option value="score">По приоритет</option><option value="net">По стойност в Shopify</option><option value="revenue">По приходи в GA4</option><option value="sessions">По сесии</option><option value="chance">По импресии на позиции 4–15</option></select></div>
+ <div className="seoGrid priorityTable"><table><thead><tr>{['Категория','Оценка','Следваща стъпка','Импр. 4–15','Сесии GA4','Покупки GA4','Приход GA4','Поръчки Shopify',label+' · Shopify','На склад¹','Кликове','Импресии','Позиция','Водеща заявка'].map(c=><th key={c}>{c}</th>)}</tr></thead>
+ <tbody>{rows.map(r=><tr key={r.handle}><td><a href={'https://homesector.'+market+'/collections/'+encodeURIComponent(r.handle)} target="_blank" rel="noopener noreferrer">{r.title}</a></td><td><b>{r.score}</b></td><td>{r.action}</td><td>{r.chance}</td><td>{r.sessions??'—'}</td><td>{r.purchases??'—'}</td><td>{money(r.revenue)}</td><td>{r.orders??'—'}</td><td>{money(r.net)}</td><td>{r.stock}</td><td>{r.clicks}</td><td>{r.impressions}</td><td>{r.position??'—'}</td><td>{r.query||'—'}</td></tr>)}</tbody></table></div>
+ {!rows.length&&<p>Няма съвпадения.</p>}
+ <p>¹ Продукти с положителна обща наличност сред активните в първите пет бестселъра. Проверете точните варианти преди кампания.</p>
+ <details><summary>Как се изчислява приоритетът</summary>
+ <p>Оценката е относителна за този пазар. Всеки показател се нормализира логаритмично спрямо най-високата стойност. До 45 точки идват от импресии по видими небрандови заявки на позиции 4–15, 15 от сесии, 20 от приход в GA4 и 20 от стойност в Shopify. Отрицателните стойности носят нула точки. Оценката не е прогноза в евро.</p>
+ <p>Водещи страници в Search Console и входни страници за google / organic в GA4 {d.id?'(профил '+d.id+')':''}. Редовете включват директните URL на колекции. Общите показатели за домейна включват и продукти, начална страница и статии.</p>
+ <p>Shopify обхваща Online Store и Sendway Checkout от всички канали за придобиване. Продуктът се отчита във всяка негова текуща колекция. Не сумирайте категориите и не добавяйте приходите от GA4 към Shopify. Датите следват часовите зони на отделните системи. {d.unmapped?'Непълни продуктови връзки за четирите пазара общо: '+d.unmapped+'.':''}</p>
+ {d.kind==='demand'&&<p>При липса на право за отчети използваме текущото количество по приблизителната единична цена след отстъпки. Изключени са анулирани и тестови поръчки. Възможни са неплатени поръчки. Стойността не е счетоводен приход.</p>}
+ </details></section>
+}

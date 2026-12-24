@@ -19,3 +19,16 @@
 .seoGrid td{overflow-wrap:anywhere}
 .seoGrid td:first-child{min-width:205px}
 .seoGrid th{position:sticky;top:0;background:#e8f1ef;white-space:nowrap}
+.seoHub .priorities{padding:20px;background:#fff;border:1px solid #dce5e4;border-radius:16px;margin:18px 0}
+.pStats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:10px;margin-top:16px}
+.pStats div{background:#edf5f1;color:#405b59;border-radius:10px;padding:14px;font-size:13px}
+.pStats strong{display:block;color:#12483e;font-size:23px;margin:6px 0}
+.seoHub select{border:1px solid #cbd9dc;border-radius:9px;padding:10px;background:white;color:inherit;max-width:100%}
+.seoHub .priorityTable{max-height:465px}
+.priorityTable td:first-child,.priorityTable th:first-child{position:sticky;left:0;background:#f6faf8;min-width:175px}
+.priorityTable th:first-child{z-index:2}
+.priorityTable td:nth-child(3){min-width:154px}
+.priorityTable a{color:#106856;text-decoration:underline}
+.seoHub summary{cursor:pointer}
+.seoHub input{max-width:100%}
+@media(max-width:600px){.seoHub .priorities{padding:10px}.priorityTable td:first-child,.priorityTable th:first-child{min-width:118px;max-width:118px}}

@@ -220,3 +220,6 @@ install_preview(app,auth,config_from_env)
 
 from emag_live import install_live
 install_live(app,auth,config_from_env)
+
+from seo_sales import install_sales
+install_sales(app,auth,config_from_env)

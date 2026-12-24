@@ -1,8 +1,10 @@
 'use client'
 import {useEffect,useState} from 'react'
+import Priorities from './Priority'
+import type {rank} from '@/lib/seoCommerce'
 import type {analyze} from '@/lib/seoAnalysis'
 import './seo.css'
-type Report=ReturnType<typeof analyze>
+type Report=ReturnType<typeof analyze>&{priority:ReturnType<typeof rank>}
 const markets=['bg','gr','ro','hu']
 const names=['България','Гърция','Румъния','Унгария']
 const send=async(data:object)=>{
@@ -12,11 +14,12 @@ const send=async(data:object)=>{
  return answer
 }
 export default function SEO(){
+ const [ga,setGA]=useState(false)
  const [connected,setConnected]=useState<boolean|null>(null),[date,setDate]=useState(''),[setup,setSetup]=useState(false),[error,setError]=useState('')
  const [market,select]=useState('bg'),[reports,save]=useState<Record<string,Report>>({}),[busy,setBusy]=useState(''),[page,setPage]=useState(0),[section,choose]=useState(0)
  useEffect(()=>{fetch('/api/seo',{cache:'no-store'}).then(async r=>{
  const x=await r.json();if(!r.ok)throw Error()
- setConnected(x.connected);setDate(x.end)
+ setConnected(x.connected);setGA(x.ga);setDate(x.end)
  const status=new URLSearchParams(location.search).get('status')
  if(status&&status!=='connected')setError(status==='domains'?'Изберете профил с достъп до четирите домейна.':status==='temporary'?'Google даде временен достъп. Проверете статуса Production.':'Неуспешно свързване с Google. Проверете клиента и разрешенията.')
  }).catch(()=>setError('Проверете входа в хъба и хранилището.'))},[])
@@ -47,11 +50,13 @@ export default function SEO(){
  <button className="go">Свържи с Google</button>
  </form>}
  {connected&&<>
+ <div className="seoBar"><b>GA4 · {ga?'Свързано':'Не е свързано'}</b><button disabled={!!busy} onClick={async()=>{try{const x=await send({action:'analytics'});location.assign(x.url)}catch{setError('Неуспешна връзка с Analytics.')}}}>{ga?'Поднови GA4':'Свържи GA4'}</button> Shopify · проверка при анализ</div>
  <div className="seoBar"><label>Край на периода <input type="date" disabled={!!busy} min="2026-12-08" value={date} onChange={e=>{setDate(e.target.value);save({})}}/></label>
  <button disabled={!!busy} onClick={()=>run([market])}>Обнови {market.toUpperCase()}</button>
  <button className="go" disabled={!!busy} onClick={()=>run(markets)}>{busy?'Извличане · '+busy.toUpperCase():'Анализ на 4 пазара'}</button></div>
  <div className="seoMarkets">{markets.map((m,i)=><button key={m} aria-pressed={m===market} onClick={()=>{select(m);setPage(0)}}>{names[i]}<strong>{reports[m]?.total.clicks??'—'}</strong>клика · 28 дни</button>)}</div>
  {r&&s&&<>
+ <Priorities key={market+date} data={r.priority} market={market}/>
  <p>{r.total.impressions.toLocaleString('bg')} импресии · {r.days}/28 дни с окончателни данни до {r.end}. Google предоставя водещите редове и може да скрива редки заявки.</p>
  <div className="seoBar">{r.sections.map((a,i)=><button key={i} aria-pressed={section===i} onClick={()=>{choose(i);setPage(0)}}>{i+1}. {a.name}</button>)}</div>
  <h2>{s.name} · {s.rows.length}</h2><p>{s.note}</p>
