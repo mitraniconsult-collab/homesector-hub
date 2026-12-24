@@ -57,7 +57,7 @@ export function analyze(m:string,data:Row[][],end:string){
  loss.push([a.keys[0],a.clicks,b.clicks,b.clicks-a.clicks,a.impressions,b.impressions,rnd(100*ctr(a)),rnd(100*ctr(b)),rnd(a.position!),rnd(b.position!),volume<rate?'Импресии':'CTR',rnd(volume),rnd(rate)])
  }
  add('Спад по страници','До 50 URL, отчетени и в двата периода. Ефект на обема при стария CTR и остатъчен ефект на CTR. Позицията е отделен сигнал. Липсващи с предишни кликове: '+old.filter(a=>a.clicks&&!current.has(a.keys[0])).length+'.','URL|Преди|Сега|Δ|Импр. 1|Импр. 2|CTR 1 %|CTR 2 %|Поз. 1|Поз. 2|Водещ фактор|Δ обем|Δ CTR',sorted(loss,3).slice(0,50))
- const overlap:Table[]=[]
+ const overlap:Table=[]
  for(const [q,rs] of byQuery){
  const order=[...rs].sort((a,b)=>b.impressions-a.impressions)
  if(order.length<2||order[1].impressions<2)continue
@@ -79,7 +79,7 @@ export function analyze(m:string,data:Row[][],end:string){
  const maps=[first,second,third].map(index)
  const trend:Table=[]
  for(const url of new Set([...maps[0].keys(),...maps[1].keys(),...maps[2].keys()])){
- const cells=maps.flatMap(map=>{const r=map.get(url);return r?[r.impressions,r.clicks]:['—','—']})
+ const cells=maps.flatMap<string|number>(map=>{const r=map.get(url);return r?[r.impressions,r.clicks]:['—','—']})
  trend.push([url,...cells,typeof cells[1]==='number'&&typeof cells[5]==='number'?cells[5]-cells[1]:'—'])
  }
  add('Видимост в AI','Три поредни периода от 30, 31 и 30 дни, от '+shift(end,-90)+' до '+end+'. Тире означава липсващ ред.','URL|Импр. 1|Клик. 1|Импр. 2|Клик. 2|Импр. 3|Клик. 3|Δ клик. 3–1',trend.sort((a,b)=>(+b[5]||0)-(+a[5]||0)))
