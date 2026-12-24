@@ -3,7 +3,7 @@ type Sales={net:number;orders:number}
 type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
 type Shop={categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
 type Entry={path:string;sessions:number;purchases:number;revenue:number}
-type Analytics={id:string;rows:Entry[];limited:boolean}
+type Analytics={shared?:boolean;id:string;rows:Entry[];limited:boolean}
 type DataStream={webStreamData?:{defaultUri?:string}}
 type Account={propertySummaries?:{property:string;displayName:string}[]}
 
@@ -40,9 +40,24 @@ export async function discover(bearer:string){
  return matches
 }
 export async function analytics(bearer:string,m:string,startDate:string,endDate:string){
- const ids=(await discover(bearer))[m]||[]
- if(ids.length!==1)throw Error(ids.length?'ambiguous':'stream')
- const id=ids[0]
+ const mapping=await discover(bearer)
+ const direct=mapping[m]||[]
+ const ids=direct.length?direct:Array.from(new Set(Object.values(mapping).flat()))
+ const hosts=['homesector.'+m,'www.homesector.'+m]
+ let selected=ids
+ // A shared GA4 property can collect several domains. Require positive
+ // host-specific evidence for any inferred mapping and never sum properties.
+ if(!direct.length||ids.length>1){
+ const matches=await Promise.all(ids.map(async candidate=>{
+ const res=await google(bearer,'https://analyticsdata.googleapis.com/v1beta/properties/'+candidate+':runReport',{
+ dateRanges:[{startDate,endDate}],dimensions:[{name:'hostName'}],metrics:[{name:'sessions'}],
+ dimensionFilter:{filter:{fieldName:'hostName',inListFilter:{values:hosts}}}})
+ return (res.rows||[]).some((r:{dimensionValues:{value:string}[];metricValues:{value:string}[]})=>hosts.includes(r.dimensionValues[0].value)&&Number(r.metricValues[0].value)>0)?candidate:null
+ }))
+ selected=matches.filter((id):id is string=>!!id)
+ }
+ if(selected.length!==1)throw Error(selected.length?'ambiguous':'stream')
+ const id=selected[0]
  const rows:Entry[]=[]
  let limited=false
  const exact=(fieldName:string,value:string)=>({filter:{fieldName,stringFilter:{matchType:'EXACT',value}}})
@@ -59,7 +74,7 @@ export async function analytics(bearer:string,m:string,startDate:string,endDate:
  const [sessions,purchases,revenue]=x.metricValues.map((v:{value:string})=>Number(v.value))
  rows.push({path:x.dimensionValues[0].value,sessions,purchases,revenue})
  }
- if(rows.length>=(response.rowCount||0))return {rows,limited,id}
+ if(rows.length>=(response.rowCount||0))return {rows,limited,id,shared:!direct.length}
  }
  throw Error('limit')
 }
@@ -119,7 +134,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  }
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
- return {rows,errors,id:ga?.id,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
+ return {rows,errors,id:ga?.id,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
  shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
 }

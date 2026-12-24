@@ -17,6 +17,7 @@ export default function Priorities({data:d,market}:{data:Priority;market:string}
  <div>Shopify · {label}<strong>{money(d.shopTotal?.net)}</strong>{d.shopTotal?.orders??'—'} поръчки по държава за доставка</div>
  <div>Категории в Shopify<strong>{d.matched} / {d.rows.length}</strong>съвпадат по адрес</div>
  </div>
+ {d.shared&&<p>Споделен GA4 профил · избран по реални сесии за homesector.{market}. Анализът включва само този домейн и www.</p>}
  {d.limited&&<p>GA4 отчита ограничения или извадка от данните.</p>}
  {d.gaSessions===0&&<p role="alert">Няма отчетени сесии от Google Organic. Проверете проследяването за този домейн.</p>}
  <div className="seoBar"><input placeholder="Категория или заявка" aria-label="Категория или заявка" value={term} onChange={e=>filter(e.target.value)}/>
