@@ -1,7 +1,7 @@
 import type {Row} from './seoAnalysis'
 type Sales={net:number;orders:number}
 type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
-type Shop={catalogSize?:number;categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
+type Shop={redirects?:Record<string,string>;redirectSource?:string;indexComplete?:boolean;catalogSize?:number;categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
 type Entry={path:string;sessions:number;purchases:number;revenue:number}
 type Analytics={fallback?:boolean;shared?:boolean;id:string;rows:Entry[];limited:boolean}
 type DataStream={webStreamData?:{defaultUri?:string}}
@@ -100,50 +100,79 @@ function handle(url:string,m:string){
  const u=new URL(url,'https://homesector.'+m)
  if(u.hostname.replace(/^www\./,'')!=='homesector.'+m)return ''
  const match=/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?collections\/([^/]+)\/?$/i.exec(u.pathname)
- return match?decodeURIComponent(match[1]).toLowerCase():''
+ const key=match?decodeURIComponent(match[1]).normalize('NFC').toLowerCase():''
+ return /^[\p{L}\p{N}_-]+$/u.test(key)?key:''
  }catch{return ''}
 }
 const round=(v:number)=>Math.round(v*100)/100
 export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Shop|null,errors:string[]){
+ const catalog=new Map(Object.entries(shop?.categories||{}).map(([h,v])=>[h.normalize('NFC').toLowerCase(),v]))
+ const links=new Map(Object.entries(shop?.redirects||{}))
+ const resolved=new Map<string,string>()
+ const exceptions=new Map<string,string>()
+ function lookup(url:string){
+ const key=handle(url,m)
+ if(!key||key==='all'||key==='allproducts')return ''
+ if(resolved.has(key))return resolved.get(key)!
+ let h=key
+ const seen=new Set<string>()
+ while(!catalog.has(h)&&links.has(h)&&!seen.has(h)&&seen.size<16){
+ seen.add(h);h=links.get(h)!
+ }
+ if(catalog.has(h)&&h!=='all'&&h!=='allproducts'){
+ resolved.set(key,h)
+ return h
+ }
+ const general=h==='all'||h==='allproducts'
+ const archived=shop?.indexComplete&&m==='bg'&&['babyliss','brochure-products','remington','tefal','капаци-за-тенджери-и-тигани','нова-колекция','разпродажба'].includes(key)&&!seen.size
+ const reason=general?'Общ каталог':seen.has(h)?'Цикъл':seen.size?'Липсва цел':archived?'404 · 24.12.2026':'Свери URL'
+ exceptions.set(key,reason)
+ return key
+ }
  const source=new Map<string,{clicks:number;impressions:number;pos:number;chance:number;sessions:number;purchases:number;revenue:number;query:string;top:number}>()
  function slot(h:string){
  if(!source.has(h))source.set(h,{clicks:0,impressions:0,pos:0,chance:0,sessions:0,purchases:0,revenue:0,query:'',top:0})
  return source.get(h)!
  }
  for(const r of pages){
- const h=handle(r.keys[0],m);if(!h)continue
+ const h=lookup(r.keys[0]);if(!h)continue
  const a=slot(h);a.clicks+=r.clicks;a.impressions+=r.impressions;a.pos+=r.impressions*(r.position||0)
  }
  for(const r of pairs){
- const h=handle(r.keys[1],m),q=r.keys[0],p=r.position||0
- if(!h||p<4||p>15||/home[ .-]*sector|хоум[ .-]*сектор/i.test(q))continue
+ const q=r.keys[0],p=r.position||0
+ if(p<4||p>15||/home[ .-]*sector|хоум[ .-]*сектор/i.test(q))continue
+ const h=lookup(r.keys[1]);if(!h)continue
  const a=slot(h);a.chance+=r.impressions
  if(a.top<r.impressions){a.top=r.impressions;a.query=q}
  }
  for(const r of ga?.rows||[]){
- const h=handle(r.path,m);if(!h)continue
+ const h=lookup(r.path);if(!h)continue
  const a=slot(h);a.sessions+=r.sessions;a.purchases+=r.purchases;a.revenue+=r.revenue
  }
- const catalog=new Map(Object.entries(shop?.categories||{}).map(([h,v])=>[h.toLowerCase(),v]))
  const hasSales=shop?.status==='ok'||shop?.status==='demand'
+ const aliases=new Map<string,string[]>()
+ for(const [from,to] of resolved)if(from!==to)aliases.set(to,[...(aliases.get(to)||[]),from])
  const rows=Array.from(source,([handle,a])=>{
  const c=catalog.get(handle),s=c?.sales[m]
  const net=hasSales&&c?s?.net??0:null,orders=hasSales&&c?s?.orders??0:null
- return {handle,title:c?.title||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
+ return {handle,aliases:aliases.get(handle)||[],issue:exceptions.get(handle),title:c?.title||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
  chance:a.chance,query:a.query,sessions:ga?a.sessions:null,purchases:ga?a.purchases:null,revenue:ga?round(a.revenue):null,
  net,orders,stock:c?.sample?c.stock+'/'+c.sample:'—',score:0,action:''}
  }).filter(r=>r.handle!=='all'&&r.handle!=='allproducts'&&(r.impressions||r.sessions||r.chance))
- const best=(f:(r:typeof rows[number])=>number)=>Math.max(1,...rows.map(f))
+ const best=(f:(r:typeof rows[number])=>number)=>Math.max(1,...rows.filter(r=>!shop||!r.issue).map(f))
  const imp=best(r=>r.chance),traffic=best(r=>r.sessions||0),rev=best(r=>r.revenue||0),sales=best(r=>r.net||0)
  const scale=(value:number,max:number)=>Math.log1p(Math.max(0,value))/Math.log1p(max)
  for(const r of rows){
  const demand=scale(r.chance,imp),commercial=scale(r.net||0,sales)
  r.score=round(45*demand+15*scale(r.sessions||0,traffic)+20*scale(r.revenue||0,rev)+20*commercial)
+ if(r.issue&&shop){r.score=0;r.action=r.issue;continue}
  r.action=!catalog.has(r.handle)?'Свери URL':r.stock.startsWith('0/')?'Провери наличност':r.chance>0&&r.position!==null&&r.position<=5?'Подобри CTR':r.chance>0?'Подсили категорията':(r.sessions||0)>20&&!r.purchases?'Провери конверсията':'Наблюдавай'
  }
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
- return {rows,errors,catalogSize:shop?.catalogSize,id:ga?.id,fallback:ga?.fallback,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
+ const redirected=Array.from(resolved).filter(([a,b])=>a!==b).length
+ return {rows,errors,redirected,redirectSource:shop?.redirectSource,indexComplete:shop?.indexComplete,
+ inputCount:resolved.size+exceptions.size,linkedCount:resolved.size,catalogSize:shop?.catalogSize,id:ga?.id,fallback:ga?.fallback,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
  shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
 }
