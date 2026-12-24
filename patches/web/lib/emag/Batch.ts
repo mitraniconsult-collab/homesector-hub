@@ -1,3 +1,4 @@
+import {attributes,type Schemas} from "./Characteristics";
 import {read,save} from "@/lib/emag/LiveService";
 import {classify,categoryLabels} from "./Categories";
 import {listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
@@ -9,6 +10,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
  if(!registry?.offers.length||!base||!token)throw Error("configuration");
+ const schemas=pending&&!reportOnly?{}:await requirements(base,token);
  const legacy=!!pending?.some(b=>!b.version);
  const data:{rows:Item[]}={rows:[]};
  for(let i=0;i<codes.length;i+=40){
@@ -56,8 +58,10 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const b:Approval=pending?.find(x=>x.ean===ean)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
-   listings(known,data.rows,[b]);
-   return {ean,b,capacity};
+   const details=attributes(category,v,descriptionFor(v),schemas);
+   try{listings(known,data.rows,[b])}catch(e){return {ean,details,error:e instanceof Error?e.message:"invalid"}}
+   if(!pending&&!details.ready)return {ean,details,error:details.source==="Липсва схема"?"schema":"attributes"};
+   return {ean,b,capacity,details};
   }catch(e){return {ean,error:e instanceof Error?e.message:"invalid"}}
  });
  const items=entries.flatMap(x=>x.b?[x.b]:[]);
@@ -82,3 +86,12 @@ export async function discover(){
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
 export function supported(x:Candidate){return !!classify(x,x.brand)}
+
+
+async function requirements(base:string,token:string):Promise<Schemas>{
+ try{
+  const r=await fetch(base+"/emag/categories-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token},signal:AbortSignal.timeout(6000)});
+  if(r.ok)return await r.json() as Schemas;
+ }catch{}
+ return {};
+}

@@ -14,20 +14,28 @@ export async function GET(){
 export async function POST(req:Request){
  try{
  const {action,codes,approved,finish}=await req.json();
+ if(action==="draftReview"){
+  const q=await read<Batch>("listing-queue");
+  if(!q?.until||q.created!==finish)return out({error:"Няма съвпадаща партида."},409);
+  const x=await inspect(q.items.map(b=>b.ean),q.items,true);
+  return out({rows:x.entries.map((e,i)=>({ean:e.ean,id:q.items[i].id,title:q.items[i].phrase,category:q.items[i].category,details:e.details,error:e.error}))});
+ }
  if(action==="catalog"){
   const s=await discover();
   const candidates=s.rows.filter(supported);
+  const info=new Map<string,import("@/lib/emag/Characteristics").Result>();
   const checks=new Map<string,string>();
   const options=new Map<string,string>();
   if(candidates.length){
    const inspection=await inspect(candidates.map(v=>v.ean),undefined,true);
    for(const e of inspection.entries){
+    if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
     if(e.b?.option)options.set(e.ean,e.b.option);
     checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?"ok":"changed"):e.error||"invalid");
    }
   }
-  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean)}))});
+  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");

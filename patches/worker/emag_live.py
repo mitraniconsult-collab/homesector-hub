@@ -131,6 +131,50 @@ def install_live(app, auth, config):
     lock = threading.Lock()
     state = {}
 
+    # The eMAG account is IP restricted. Only this worker contacts category/read.
+    schema_lock = threading.Lock()
+    schema_cache = {}
+    in_flight = set()
+
+    def refresh_categories(ids, user, password):
+        try:
+            with requests.Session() as session:
+                for key in ids:
+                    try:
+                        response = session.post('https://marketplace-api.emag.bg/api-3/category/read',
+                            json={'id': int(key)}, auth=(user, password), timeout=12, allow_redirects=False)
+                        if response.status_code in (401, 403, 429):
+                            break
+                        if response.status_code != 200:
+                            continue
+                        spec = required_spec(response.json(), key)
+                        with schema_lock:
+                            schema_cache[key] = (time.time(), spec)
+                    except (ValueError, KeyError, TypeError, AttributeError):
+                        continue
+                    except requests.RequestException:
+                        break
+                    finally:
+                        time.sleep(0.65)
+        finally:
+            with schema_lock:
+                in_flight.difference_update(ids)
+
+    @app.post('/emag/categories-bg')
+    def categories(authorization: str | None = Header(default=None)):
+        auth(authorization)
+        user, password = os.getenv('EMAG_BG_USERNAME'), os.getenv('EMAG_BG_PASSWORD')
+        if not user or not password:
+            return {}
+        with schema_lock:
+            now = time.time()
+            stale = [k for k in BG_CATEGORIES if now - schema_cache.get(k, (0,))[0] >= 21600]
+            if stale and not in_flight and now - schema_cache.get('attempt', (0,))[0] > 600:
+                schema_cache['attempt'] = (now, None)
+                in_flight.update(stale)
+                threading.Thread(target=refresh_categories, args=(stale,user,password),daemon=True).start()
+            return {k: schema_cache[k][1] for k in BG_CATEGORIES if k not in stale}
+
     def discover():
         try:
             seen, candidates, issues = Counter(), {}, Counter()
@@ -218,3 +262,33 @@ def lookup(rows, user, password):
                 else:
                     rows[e]['match'] = 'hold'
             time.sleep(.4)
+
+
+BG_CATEGORIES = "1196 58 3256 3919 1622 3644 3426 3760 4311 146 147 343 366 857 1177 1521 1523 1525 1533 1538 1540 1543 1544 1545 1549 1550 1565 1566 1567 1569 1572 1584 1585 1589 1591 1593 1597 1611 1617 1618 1620 1630 1647 1652 1658 1692 2086 2503 2555 2556 2557 2585 2837 2997 3023 3241 3417 3493 3499 3510 3513 3514 3517 3595 3596 3613 3615 3623 3627 3633 3637 3688 3743 3761 4309 4324".split()
+
+def required_spec(payload, key):
+    if payload.get('isError') is not False or payload.get('messages'):
+        raise ValueError('category')
+    rows = [r for r in payload['results'] if str(r['id']) == key]
+    if len(rows) != 1:
+        raise ValueError('identity')
+    row = rows[0]
+    fields = []
+    seen = set()
+    for c in row['characteristics']:
+        if str(c['is_mandatory']) not in ('1', '0', 'True', 'False'):
+            raise ValueError('flag')
+        if str(c['is_mandatory']) in ('0','False'):
+            continue
+        i = int(c['id'])
+        if i <= 0 or i in seen or not c['name'].strip():
+            raise ValueError('field')
+        seen.add(i)
+        values = []
+        for v in (c.get('values') or [])[:1000]:
+            if isinstance(v, dict):
+                v = v.get('value') or v.get('name')
+            if isinstance(v,str) and 0 < len(v.strip()) <= 255:
+                values.append(v.strip())
+        fields.append(dict(id=i, name=c['name'].strip(), values=list(dict.fromkeys(values))))
+    return dict(allowed=str(row['is_allowed']) in ('1','True'), fields=fields)
