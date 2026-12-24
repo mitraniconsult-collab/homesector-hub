@@ -21,7 +21,7 @@ export default function Priorities({data:d,market}:{data:Priority;market:string}
  </div>
  {d.catalogSize!=null&&<p>Проверени колекции в Shopify · {d.catalogSize}. При липса на точно съвпадение по адрес показваме тире за данните от магазина.</p>}
  {d.kind==='demand'&&<p>Стойността в Shopify е по артикули от всички източници на трафик. Включва и неплатени поръчки. Приходът от органично търсене се вижда отделно в GA4.</p>}
- {d.shared&&<p>Споделен GA4 профил · избран по реални сесии за homesector.{market}. Анализът включва само този домейн и www.</p>}
+ {d.shared&&<p>Споделен GA4 профил {d.id} · избран по реални сесии за homesector.{market}. Анализът включва само този домейн и www. {d.fallback?'Отделният профил няма Google Organic за периода. Показани са само данните от общия профил.':''}</p>}
  {d.limited&&<p>GA4 отчита ограничения или извадка от данните.</p>}
  {d.gaSessions===0&&<p role="alert">Няма отчетени сесии от Google Organic. Проверете проследяването за този домейн.</p>}
  <div className="seoBar"><input placeholder="Категория или заявка" aria-label="Категория или заявка" value={term} onChange={e=>filter(e.target.value)}/>

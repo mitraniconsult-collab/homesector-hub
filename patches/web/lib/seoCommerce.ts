@@ -3,7 +3,7 @@ type Sales={net:number;orders:number}
 type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
 type Shop={catalogSize?:number;categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
 type Entry={path:string;sessions:number;purchases:number;revenue:number}
-type Analytics={shared?:boolean;id:string;rows:Entry[];limited:boolean}
+type Analytics={fallback?:boolean;shared?:boolean;id:string;rows:Entry[];limited:boolean}
 type DataStream={webStreamData?:{defaultUri?:string}}
 type Account={propertySummaries?:{property:string;displayName:string}[]}
 
@@ -57,7 +57,16 @@ export async function analytics(bearer:string,m:string,startDate:string,endDate:
  selected=matches.filter((id):id is string=>!!id)
  }
  if(selected.length!==1)throw Error(selected.length?'ambiguous':'stream')
- const id=selected[0]
+ const primary=await readOrganic(bearer,selected[0],hosts,startDate,endDate)
+ if(!direct.length||primary.rows.some(x=>x.sessions>0||x.purchases>0||x.revenue!==0))return {...primary,shared:!direct.length}
+ // A dedicated stream may be defined but inactive. Only use an alternative
+ // when one other Homesector property has organic sessions on the exact host.
+ const alternatives=Array.from(new Set(Object.values(mapping).flat())).filter(id=>id!==selected[0])
+ const other=(await Promise.all(alternatives.map(id=>readOrganic(bearer,id,hosts,startDate,endDate)))).filter(a=>a.rows.some(x=>x.sessions>0))
+ if(other.length>1)throw Error('ambiguous')
+ return other.length?{...other[0],shared:true,fallback:true}:primary
+}
+async function readOrganic(bearer:string,id:string,hosts:string[],startDate:string,endDate:string){
  const rows:Entry[]=[]
  let limited=false
  const exact=(fieldName:string,value:string)=>({filter:{fieldName,stringFilter:{matchType:'EXACT',value}}})
@@ -66,7 +75,7 @@ export async function analytics(bearer:string,m:string,startDate:string,endDate:
  dateRanges:[{startDate,endDate}],currencyCode:'EUR',
  dimensions:[{name:'landingPage'}],metrics:['sessions','ecommercePurchases','purchaseRevenue'].map(name=>({name})),
  dimensionFilter:{andGroup:{expressions:[
- {filter:{fieldName:'hostName',inListFilter:{values:['homesector.'+m,'www.homesector.'+m]}}},
+ {filter:{fieldName:'hostName',inListFilter:{values:hosts}}},
  exact('sessionSource','google'),exact('sessionMedium','organic')]}},
  orderBys:[{dimension:{dimensionName:'landingPage'}}],limit:'10000',offset:String(offset)})
  if(response.metadata?.subjectToThresholding||response.metadata?.dataLossFromOtherRow||response.metadata?.samplingMetadatas?.length)limited=true
@@ -74,7 +83,7 @@ export async function analytics(bearer:string,m:string,startDate:string,endDate:
  const [sessions,purchases,revenue]=x.metricValues.map((v:{value:string})=>Number(v.value))
  rows.push({path:x.dimensionValues[0].value,sessions,purchases,revenue})
  }
- if(rows.length>=(response.rowCount||0))return {rows,limited,id,shared:!direct.length}
+ if(rows.length>=(response.rowCount||0))return {rows,limited,id}
  }
  throw Error('limit')
 }
@@ -134,7 +143,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  }
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
- return {rows,errors,catalogSize:shop?.catalogSize,id:ga?.id,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
+ return {rows,errors,catalogSize:shop?.catalogSize,id:ga?.id,fallback:ga?.fallback,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
  shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
 }
