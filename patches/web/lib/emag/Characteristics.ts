@@ -4,7 +4,7 @@ export type Field={id:number;name:string;values:string[]};
 export type Schema={allowed:boolean;fields:Field[]};
 export type Schemas=Record<string,Schema>;
 type Product={title:string;category?:string;options?:{name:string;value:string}[]};
-export type Result={source:string;facts:Record<string,string[]>;fields:(Omit<Field,"values">&{value:string})[];ready:boolean};
+export type Result={source:string;facts:Record<string,string[]>;fields:(Omit<Field,"values">&{value:string;selected:string[]})[];ready:boolean};
 const field=(id:number,name:string,values:string[]):Field=>({id,name,values});
 // Subsets verified in the BG editor. Never substitute a different value when absent.
 const local:Schemas={
@@ -32,7 +32,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  const lines=clean.split(/[\n;]/).map(x=>x.trim());
  for(const line of lines){
   const pair=line.match(/^[•*–-]?\s*([^:]{2,45}):\s*(.+)$/u);
-  if(pair)add(pair[1],pair[2]);
+  if(pair)add(pair[1],norm(pair[1])==="състав"?pair[2].split(". ")[0].replace(/[.]$/u,""):pair[2]);
  }
  for(const opt of p.options||[])if(opt.value!=="Default Title")add(opt.name,opt.value);
  const parts=p.title.split(/,\s+/);
@@ -63,8 +63,21 @@ export function attributes(category:string,p:Product,description:string,schemas:
    const options=values.filter(x=>prefix===norm(x)||prefix.startsWith(norm(x)+" "));
    if(options.length===1)candidates.add(norm(options[0]));
   }
+  // BG editor 1566 / 6372 accepts repeated fields. A weave is not a fibre.
+  if(category==="1566"&&id===6372){
+   const blends=[...candidates,...Array.from(facts.get("състав")||[],norm)]
+    .filter(x=>/^(?:памук|полиестер)\s*(?:и|\/)\s*(?:памук|полиестер)$/u.test(x));
+   if(blends.length&&[...candidates].every(x=>x==="жакард"||blends.includes(x))&&
+      [...(facts.get("състав")||[])].every(x=>blends.includes(norm(x)))&&
+      !p.options?.some(o=>norm(o.name)==="материал")){
+    const fibres=blends[0].match(/памук|полиестер/gu)||[];
+    const selected=fibres.map(v=>values.find(x=>norm(x)===v)||"");
+    if(selected.every(Boolean)&&new Set(selected).size===2)return {id,name,value:selected.join(" / "),selected};
+   }
+  }
   const exact=values.filter(x=>candidates.has(norm(x)));
-  return {id,name,value:candidates.size===1&&exact.length===1?exact[0]:""};
+  const value=candidates.size===1&&exact.length===1?exact[0]:"";
+  return {id,name,value,selected:value?[value]:[]};
  });
  return {source:schema&&!schema.allowed?"Без достъп":source,fields,
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),

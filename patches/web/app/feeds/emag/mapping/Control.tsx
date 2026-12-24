@@ -16,7 +16,7 @@ function Fields({spec}:{spec?:Spec}){
 }
 function exportDetails(rows:Review[]){
  const items=rows.map(r=>({id:r.id,ean:r.ean,name:r.title,category_id:r.category,check:r.error,source:r.details?.source,
-  characteristics:r.details?.fields.filter(f=>f.value).map(f=>({id:f.id,value:f.value})),
+  characteristics:r.details?.fields.flatMap(f=>f.selected.map(value=>({id:f.id,value}))),
   missing:r.details?.fields.filter(f=>!f.value).map(f=>f.name),shopify:r.details?.facts}));
  const url=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:"application/json"}));
  const a=document.createElement("a");a.href=url;a.download="emag-bg-characteristics-review.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);

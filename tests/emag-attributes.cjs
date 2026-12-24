@@ -27,7 +27,9 @@ assert.equal(attributes("3493",mirror,"Монтаж на стена").ready,fals
 assert.equal(attributes("3493",mirror,"Монтаж на стена<br>Материали: стъкло / MDF").ready,true);
 assert.equal(attributes("3493",mirror,"Монтаж на стена<br>Материали: акрилно стъкло / MDF").ready,false);
 const p={title:"Декоративна възглавница тест, Бежов"};
-assert.equal(attributes("1566",p,"Материал: полиестер / памук").ready,false);
+assert.deepEqual(attributes("1566",p,"Материал: полиестер / памук").fields[1].selected,["Полиестер","Памук"]);
+assert.equal(attributes("1566",p,"Състав: памук и полиестер.").ready,true);
+assert.equal(attributes("1566",p,"Материал: полиестер / неизвестен").ready,false);
 assert.equal(attributes("1566",p,"Материал: Кадифе").ready,true);
 console.log("Passed: 76 category routes, missing/denied/ambiguous inputs and two BG editor schemas.");
 } finally {fs.rmSync(temp,{recursive:true,force:true})}
