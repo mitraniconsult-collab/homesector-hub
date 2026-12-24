@@ -28,4 +28,18 @@ PYTHONPATH=patches/worker python -m unittest phone.test_task_drafts phone.test_p
 3. Упълномощеното действие за реален разговор да създава отделна задача в съществуващата опашка, проверява актуална поръчка, opt-out, часови прозорец, лимити, състояние и защита от повторение. Режимите след доставка и преди доставка имат различни условия; не заобикаляйте съществуващите preflight проверки с промяна на `skip`.
 4. Provider callback: структуриран резултат + необходимост от служител. Без Shopify writes. Без запис по подразбиране. Първо синтетични тестове, после изрично одобрен разговор на собствен номер. Не разрешавайте реални клиентски разговори преди пилот.
 
-Не е добавен ChatGPT MCP transport, OAuth или публичен маршрут към Hub; те изискват отделна проверка и внедряване на staging. Това е реална основа за тест на draft intake, а не готова интеграция.
+Локалният MCP transport е описан по-долу. OAuth и публичен маршрут към Hub не са добавени; те изискват отделна проверка и внедряване на staging. Това е реална основа за тест на draft intake, а не готова интеграция.
+
+## Инкремент 2 — локален MCP bridge (stdio, само тест)
+
+Добавени са `create_milena_test_draft` и `get_milena_test_draft`. Първият създава само синтетична чернова за човешки преглед; вторият чете по върнатия ID. Структурираният резултат съдържа изрично `dialed: false`, `requires_review: true`. MCP клиентът не получава токена, не разполага с инструмент за набиране и не може да предава реална Shopify поръчка или свободен текст за разговор към API. При timeout няма автоматично повторение; повторете със същия request_id само ако е необходимо.
+
+В отделна локална Python 3.12 среда инсталирайте зависимостите от PHONE.md и `mcp==1.29.0`. Настройте `PHONE_MODE=simulation`, `PHONE_TASK_DRAFTS=enabled`, `PHONE_MCP_LOCAL=enabled`, `PHONE_MCP_API_PORT=8721` и отделния `PHONE_TASK_TOKEN` чрез защитена среда. Не задавайте PHONE_DEMO. Използвайте отделен временен `PHONE_DIR` с ограничени права; без ключове за ElevenLabs/Shopify. Стартирайте частния FastAPI с `--host 127.0.0.1 --port 8721 --no-access-log`. Локалният MCP клиент стартира `PYTHONPATH=patches/worker python -m phone.mcp_tasks` чрез stdio, със същия draft token от своя secret manager. Няма MCP HTTP listener. Bridge-ът работи само към loopback, не следва redirects и не ползва HTTP proxy от средата.
+
+```bash
+PYTHONPATH=patches/worker python -m unittest phone.test_mcp_tasks phone.test_task_drafts phone.test_phone -v
+```
+
+Проверката стартира истински local FastAPI HTTP listener на случаен свободен порт и MCP subprocess; SDK клиентът извършва initialize, list tools, create, read, retry, conflict и невалидни заявки. Няма задача в опашката. След теста процесът и временната база се премахват.
+
+Следваща граница: ChatGPT Plugins → Add custom MCP server, само ако акаунтът го позволява. За частен тест проучете Secure MCP Tunnel към stdio; иначе отделен HTTPS Streamable HTTP endpoint със стандартна OAuth защита, identity mapping и RBAC. Не публикувайте локалния токен или незащитен bridge. Връзката към ChatGPT, човешкото одобрение и реалната опашка още не са внедрени. За справка: https://developers.openai.com/plugins/deploy/connect-chatgpt и https://developers.openai.com/plugins/concepts/mcp-server.
