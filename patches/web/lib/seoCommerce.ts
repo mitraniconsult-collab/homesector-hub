@@ -1,4 +1,60 @@
 import type {Row} from './seoAnalysis'
+// Public collection handles independently verified against Online Store.
+// Never infer sales or stock for an entry absent from the connected app.
+// Any live path or newer redirect overrides this limited historical snapshot.
+const verifiedStorefront:Record<string,string>={
+ "bathroom-toilet-accessories": "Аксесоари за баня и тоалетна",
+ "frames-and-pictures": "Картини",
+ "mirrors": "Огледала",
+ "mugs": "Чаши",
+ "decoration-kids": "Декорация и съхранение",
+ "childrens-light": "Детско осветление",
+ "textilesforchildren": "Текстил за деца",
+ "kids-furniture": "Детски мебели",
+ "bedside-tables": "Нощни шкафчета",
+ "bedding-sets": "Комплекти спално бельо",
+ "шалтета-и-кувертюри": "Покривала, шалтета и кувертюри",
+ "wall-decor-panels": "Декоративни панели",
+ "scented-candles": "Ароматни свещи",
+ "floor-chair-cushions": "Възглавници за под и столове",
+ "tables-desks": "Маси и бюра",
+ "skrinove-i-chekmedzheta": "Скринове и чекмеджета",
+ "furniture": "Мебели",
+ "storage-baskets": "Кошници за съхранение",
+ "home-decoration": "Декорация",
+ "indoor-rugs": "Интериорни килими",
+ "trees-plants": "Дървета и растения",
+ "статуетки-и-фигури": "Статуетки и фигури",
+ "рамки": "Рамки",
+ "christmas-trees": "Коледни елхи",
+ "trapezni-gradinski-masi": "Трапезни градински маси",
+ "stolove-kresla-pejki": "Столове, Кресла, Пейки",
+ "градинска-мебел": "Градинска мебел",
+ "градинска-кухня": "Градинска кухня",
+ "възглавници-за-градина": "Възглавници за градина",
+ "столове-за-градина": "Столове за градина",
+ "пейки-за-градина": "Пейки за градина",
+ "decor": "Декор",
+ "gradina": "Градина",
+ "cutlery": "Прибори за хранене",
+ "games-toys-category": "Игри и играчки",
+ "poufs-stools": "Пуфове и табуретки",
+ "shkafove-i-byufeti-category": "Шкафове и бюфети",
+ "kutii-za-sahranenie": "Кутии за съхранение",
+ "osvetitelni-tela-za-tavan-i-stena-category": "Осветителни тела за таван и стена",
+ "tanki-blekaut-termo-zavesi-selection": "Тънки / блекаут / термо завеси",
+ "odeyala-category": "Одеяла и пледове",
+ "gradinski-chadari-i-sennitsi-category": "Градински чадъри и сенници",
+ "dozatori-burkancheta-i-kuhnenski-kolichki-selection": "Дозатори и бурканчета",
+ "sahranenie-i-garderob-category": "Съхранение и гардероб",
+ "koleda-selection": "Коледа",
+ "legla-shkafove-biblioteki-i-noshtni-shkafcheta-selection": "Легла, шкафове, библиотеки и нощни шкафчета",
+ "drugi-detski-dekoratsii-i-kutii-selection": "Други детски декорации и кутии",
+ "настолни-лампи": "Настолни лампи",
+ "kitchen-tools-sets": "Кухненски инструменти и комплекти",
+ "garderobi-i-antre": "Гардероби и антре"
+}
+
 type Sales={net:number;orders:number}
 type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
 type Shop={redirects?:Record<string,string>;redirectSource?:string;indexComplete?:boolean;catalogSize?:number;categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
@@ -108,6 +164,11 @@ const round=(v:number)=>Math.round(v*100)/100
 export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Shop|null,errors:string[]){
  const catalog=new Map(Object.entries(shop?.categories||{}).map(([h,v])=>[h.normalize('NFC').toLowerCase(),v]))
  const links=new Map(Object.entries(shop?.redirects||{}))
+ const supplemental=new Map<string,string>()
+ if(shop&&shop.redirectSource)for(const [h,title] of Object.entries(verifiedStorefront)){
+ if(!catalog.has(h)&&!links.has(h))supplemental.set(h,title)
+ }
+ const known=(h:string)=>catalog.has(h)||supplemental.has(h)
  const resolved=new Map<string,string>()
  const exceptions=new Map<string,string>()
  function lookup(url:string){
@@ -116,15 +177,15 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  if(resolved.has(key))return resolved.get(key)!
  let h=key
  const seen=new Set<string>()
- while(!catalog.has(h)&&links.has(h)&&!seen.has(h)&&seen.size<16){
+ while(!known(h)&&links.has(h)&&!seen.has(h)&&seen.size<16){
  seen.add(h);h=links.get(h)!
  }
- if(catalog.has(h)&&h!=='all'&&h!=='allproducts'){
+ if(known(h)&&h!=='all'&&h!=='allproducts'){
  resolved.set(key,h)
  return h
  }
  const general=h==='all'||h==='allproducts'
- const archived=shop?.indexComplete&&m==='bg'&&['babyliss','brochure-products','remington','tefal','капаци-за-тенджери-и-тигани','нова-колекция','разпродажба'].includes(key)&&!seen.size
+ const archived=shop&&m==='bg'&&['bosch','babyliss','brochure-products','remington','tefal','капаци-за-тенджери-и-тигани','нова-колекция','разпродажба'].includes(key)&&!seen.size
  const reason=general?'Общ каталог':seen.has(h)?'Цикъл':seen.size?'Липсва цел':archived?'404 · 24.12.2026':'Свери URL'
  exceptions.set(key,reason)
  return key
@@ -155,7 +216,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  const rows=Array.from(source,([handle,a])=>{
  const c=catalog.get(handle),s=c?.sales[m]
  const net=hasSales&&c?s?.net??0:null,orders=hasSales&&c?s?.orders??0:null
- return {handle,aliases:aliases.get(handle)||[],issue:exceptions.get(handle),title:c?.title||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
+ return {handle,aliases:aliases.get(handle)||[],issue:exceptions.get(handle),verified:supplemental.has(handle),title:c?.title||supplemental.get(handle)||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
  chance:a.chance,query:a.query,sessions:ga?a.sessions:null,purchases:ga?a.purchases:null,revenue:ga?round(a.revenue):null,
  net,orders,stock:c?.sample?c.stock+'/'+c.sample:'—',score:0,action:''}
  }).filter(r=>r.handle!=='all'&&r.handle!=='allproducts'&&(r.impressions||r.sessions||r.chance))
@@ -166,7 +227,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  const demand=scale(r.chance,imp),commercial=scale(r.net||0,sales)
  r.score=round(45*demand+15*scale(r.sessions||0,traffic)+20*scale(r.revenue||0,rev)+20*commercial)
  if(r.issue&&shop){r.score=0;r.action=r.issue;continue}
- r.action=!catalog.has(r.handle)?'Свери URL':r.stock.startsWith('0/')?'Провери наличност':r.chance>0&&r.position!==null&&r.position<=5?'Подобри CTR':r.chance>0?'Подсили категорията':(r.sessions||0)>20&&!r.purchases?'Провери конверсията':'Наблюдавай'
+ r.action=r.verified?'Провери наличност':!catalog.has(r.handle)?'Свери URL':r.stock.startsWith('0/')?'Провери наличност':r.chance>0&&r.position!==null&&r.position<=5?'Подобри CTR':r.chance>0?'Подсили категорията':(r.sessions||0)>20&&!r.purchases?'Провери конверсията':'Наблюдавай'
  }
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
@@ -174,5 +235,5 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  return {rows,errors,redirected,redirectSource:shop?.redirectSource,indexComplete:shop?.indexComplete,
  inputCount:resolved.size+exceptions.size,linkedCount:resolved.size,catalogSize:shop?.catalogSize,id:ga?.id,fallback:ga?.fallback,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
- shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
+ shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,supplementCount:rows.filter(r=>r.verified).length,matched:rows.filter(r=>known(r.handle)).length}
 }
