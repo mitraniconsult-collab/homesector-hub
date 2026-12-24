@@ -27,6 +27,28 @@ export async function proxy(request: NextRequest) {
   if (feed || emagRefresh || workerRequest(request)) return NextResponse.next();
   const publicAuth = path === "/login" || path === "/api/auth/login";
   if (!publicAuth && !await validSession(request.cookies.get(SESSION_COOKIE)?.value)) {
+    // A cross-site OAuth redirect omits the Strict session cookie. Render only
+    // a fixed, no-store document. The next navigation must pass normal auth,
+    // PKCE, state and session binding before any code can be exchanged.
+    if (path === "/api/seo/callback" && request.method === "GET" &&
+        request.headers.get("host") === "hub.homesector.bg" &&
+        request.cookies.has("__Host-gsc-flow") &&
+        !request.cookies.has(SESSION_COOKIE) &&
+        request.nextUrl.searchParams.has("state") &&
+        !request.nextUrl.searchParams.has("resume")) {
+      const nonce = crypto.randomUUID().replaceAll("-", "");
+      const script = 'const u=new URL(location.href);u.searchParams.set("resume","1");location.replace(u.href);';
+      return new NextResponse(`<!doctype html><html lang="bg"><meta charset="utf-8"><title>Homesector</title><p>Потвърждаваме връзката с Google…</p><script nonce="${nonce}">${script}</script></html>`, {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          "Referrer-Policy": "no-referrer",
+          "X-Frame-Options": "DENY",
+          "X-Robots-Tag": "noindex, nofollow",
+          "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+        }
+      });
+    }
     if (path.startsWith("/api/")) return NextResponse.json({ error: "Необходим е вход в Hub." }, { status: 401, headers: { "Cache-Control": "private, no-store" } });
     const url = new URL("/login", request.url);
     url.searchParams.set("next", path + request.nextUrl.search);
