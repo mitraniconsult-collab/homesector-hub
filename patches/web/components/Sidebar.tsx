@@ -7,7 +7,7 @@ import "./hub-navigation.css";
 const groups = [
   { label: "Начало", links: [["/", "Табло"]] },
   { label: "Каталог и поръчки", links: [["/easyrea", "Easyrea Sync"], ["/barcodes", "EAN баркодове"], ["/logistics", "Логистика"]] },
-  { label: "Канали", links: [["/feeds", "Продуктови фийдове"], ["/social", "Социални мрежи"]] },
+  { label: "Канали", links: [["/feeds", "Продуктови фийдове"], ["/social", "Социални мрежи"], ["/seo", "Search Console"]] },
   { label: "Управление", links: [["/reports", "Отчети"], ["/settings", "Настройки"]] },
 ];
 
@@ -38,3 +38,4 @@ export default function Sidebar() {
     </div>
   </aside>;
 }
+

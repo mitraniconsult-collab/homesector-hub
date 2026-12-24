@@ -1,0 +1,21 @@
+.seoHub{padding:clamp(14px,3vw,42px);max-width:1450px;margin:auto;color:#142d37;overflow:hidden}
+.seoHub h1{font-size:clamp(25px,3vw,38px);letter-spacing:-.04em;margin:10px 0}
+.seoHub h2{margin:24px 0 8px;font-size:21px}
+.seoHub small{letter-spacing:.13em;color:#08765e;font-weight:650}
+.seoHub p{line-height:1.55;color:#425b66;margin:12px 0;overflow-wrap:anywhere}
+.seoHub [role=alert]{color:#a73518}
+.seoHub button,.seoHub input{border:1px solid #cbd9dc;border-radius:9px;padding:10px 13px;background:white;color:inherit;font:inherit}
+.seoHub button{cursor:pointer;font-size:14px}
+.seoHub button:disabled{opacity:.5;cursor:default}
+.seoHub button[aria-pressed=true],.seoHub .go{background:#105749;color:white}
+.seoBar,.seoMarkets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:20px 0}
+.seoMarkets button{flex:1;text-align:left;min-width:132px;padding:18px}
+.seoMarkets strong{display:block;font-size:30px;margin:12px 0 2px}
+.seoHub form{max-width:640px}
+.seoHub form input{display:block;width:100%;margin:6px 0 16px}
+.seoGrid{overflow:auto;max-height:62vh;border:1px solid #dfe7ea;border-radius:12px;background:white}
+.seoGrid table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums}
+.seoGrid td,.seoGrid th{padding:12px;border-bottom:1px solid #e6eced;text-align:left;min-width:85px}
+.seoGrid td{overflow-wrap:anywhere}
+.seoGrid td:first-child{min-width:205px}
+.seoGrid th{position:sticky;top:0;background:#e8f1ef;white-space:nowrap}
