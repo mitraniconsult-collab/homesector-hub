@@ -1,7 +1,7 @@
 import type {Row} from './seoAnalysis'
 type Sales={net:number;orders:number}
 type Category={title:string;sample:number;stock:number;sales:Record<string,Sales>}
-type Shop={categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
+type Shop={catalogSize?:number;categories:Record<string,Category>;status:string;totals:Record<string,Sales>;unmapped:number}
 type Entry={path:string;sessions:number;purchases:number;revenue:number}
 type Analytics={shared?:boolean;id:string;rows:Entry[];limited:boolean}
 type DataStream={webStreamData?:{defaultUri?:string}}
@@ -134,7 +134,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  }
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
- return {rows,errors,id:ga?.id,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
+ return {rows,errors,catalogSize:shop?.catalogSize,id:ga?.id,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
  shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,matched:rows.filter(r=>catalog.has(r.handle)).length}
 }

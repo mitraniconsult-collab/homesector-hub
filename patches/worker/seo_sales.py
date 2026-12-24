@@ -1,4 +1,5 @@
 """Authenticated, read-only category summaries. Never return individual orders."""
+import re
 import threading
 import time
 from datetime import date, timedelta
@@ -71,16 +72,35 @@ def unpack(c):
     items=[p for p in c['products']['nodes'] if p['status']=='ACTIVE']
     return {'title':c['title'],'sample':len(items),'stock':sum((p.get('totalInventory') or 0)>0 for p in items),'sales':{}}
 
+SEARCH="""query SearchHandles($q:String!){
+ collections(first:40,query:$q){nodes{title handle
+ products(first:5,sortKey:BEST_SELLING){nodes{status totalInventory}}}}}"""
+
 def missing_categories(query,handles):
     found={}
     for i in range(0,len(handles),25):
         variables={'h'+str(k):h for k,h in enumerate(handles[i:i+25])}
         params=','.join('$'+k+':String!' for k in variables)
         selections=' '.join(k+':collectionByIdentifier(identifier:{handle:$'+k+'}){handle title products(first:5,sortKey:BEST_SELLING){nodes{status totalInventory}}}' for k in variables)
-        result=query('query Exact('+params+'){'+selections+'}',variables)
+        try:
+            result=query('query Exact('+params+'){'+selections+'}',variables)
+        except ValueError:
+            result={}
         for value in result.values():
             if value and value['handle'] in variables.values():
                 found[value['handle']]=unpack(value)
+        # Some catalog views omit collections. Only accept exact matches,
+        # never a term-based match on product or collection titles.
+        remaining=[h for h in variables.values() if h not in found and re.fullmatch(r'[\w-]+',h)]
+        if remaining:
+            search=' OR '.join('handle:'+h for h in remaining)
+            try:
+                page=query(SEARCH,{'q':search})['collections']
+                for c in page['nodes']:
+                    if c['handle'] in remaining:
+                        found[c['handle']]=unpack(c)
+            except ValueError:
+                pass
     return found
 
 def metrics(query,end,handles=()):
@@ -98,10 +118,10 @@ def metrics(query,end,handles=()):
         cursor=page['pageInfo']['endCursor']
     else:
         raise ValueError('catalog limit')
-    try:
-        cats.update(missing_categories(query,sorted(set(handles)-set(cats))))
-    except Exception:
-        pass
+    for i in range(0,len(handles),25):
+        batch=sorted(handles)[i:i+25]
+        try:cats.update(missing_categories(query,sorted(set(batch)-set(cats))))
+        except Exception:break
     status='ok'
     totals={}
     partial=set()
@@ -153,7 +173,7 @@ def metrics(query,end,handles=()):
     except Exception as exc:
         status='scope' if isinstance(exc,PermissionError) else 'report'
         for c in cats.values():c['sales']={}
-    return {'categories':cats,'status':status,'unmapped':len(partial),'totals':totals}
+    return {'catalogSize':len(cats),'categories':cats,'status':status,'unmapped':len(partial),'totals':totals}
 
 def get_data(cfg,end,handles,extra=False):
     import requests
@@ -201,6 +221,7 @@ def install_sales(app,auth,config):
                         for h,item in new.items():
                             item['sales']=_cache['data']['categories'].get(h,{}).get('sales',{})
                             _cache['data']['categories'][h]=item
+                        _cache['data']['catalogSize']=len(_cache['data']['categories'])
                         _cache['checked'].update(remaining)
                     except Exception:pass
                 return _cache['data']
