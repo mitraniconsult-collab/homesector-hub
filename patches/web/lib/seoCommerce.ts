@@ -164,6 +164,16 @@ const round=(v:number)=>Math.round(v*100)/100
 export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Shop|null,errors:string[]){
  const catalog=new Map(Object.entries(shop?.categories||{}).map(([h,v])=>[h.normalize('NFC').toLowerCase(),v]))
  const links=new Map(Object.entries(shop?.redirects||{}))
+ // Verified storefront redirects. Keep non-collection paths out of sales joins.
+ const infoPages=new Map<string,string>([
+ ['babyliss','/pages/marki-i-zapitvania'],['bosch','/pages/marki-i-zapitvania'],
+ ['remington','/pages/marki-i-zapitvania'],['tefal','/collections/vendors?q=Tefal'],
+ ['brochure-products','/pages/aktualni-predlozhenia'],['разпродажба','/pages/aktualni-predlozhenia']
+ ])
+ if(shop?.redirectSource==='verified'){
+ if(!links.has('нова-колекция'))links.set('нова-колекция','new-2026')
+ if(!links.has('капаци-за-тенджери-и-тигани'))links.set('капаци-за-тенджери-и-тигани','cookware-bakeware-auto')
+ }
  const supplemental=new Map<string,string>()
  if(shop&&shop.redirectSource)for(const [h,title] of Object.entries(verifiedStorefront)){
  if(!catalog.has(h)&&!links.has(h))supplemental.set(h,title)
@@ -185,8 +195,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  return h
  }
  const general=h==='all'||h==='allproducts'
- const archived=shop&&m==='bg'&&['bosch','babyliss','brochure-products','remington','tefal','капаци-за-тенджери-и-тигани','нова-колекция','разпродажба'].includes(key)&&!seen.size
- const reason=general?'Общ каталог':seen.has(h)?'Цикъл':seen.size?'Липсва цел':archived?'404 · 24.12.2026':'Свери URL'
+ const reason=general?'Общ каталог':seen.has(h)?'Цикъл':seen.size?'Липсва цел':infoPages.has(key)?'Пренасочен адрес':'Свери URL'
  exceptions.set(key,reason)
  return key
  }
@@ -216,7 +225,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  const rows=Array.from(source,([handle,a])=>{
  const c=catalog.get(handle),s=c?.sales[m]
  const net=hasSales&&c?s?.net??0:null,orders=hasSales&&c?s?.orders??0:null
- return {handle,aliases:aliases.get(handle)||[],issue:exceptions.get(handle),verified:supplemental.has(handle),title:c?.title||supplemental.get(handle)||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
+ return {handle,redirectTo:exceptions.get(handle)==='Пренасочен адрес'?infoPages.get(handle):undefined,aliases:aliases.get(handle)||[],issue:exceptions.get(handle),verified:supplemental.has(handle),title:c?.title||supplemental.get(handle)||handle,clicks:a.clicks,impressions:a.impressions,position:a.impressions?round(a.pos/a.impressions):null,
  chance:a.chance,query:a.query,sessions:ga?a.sessions:null,purchases:ga?a.purchases:null,revenue:ga?round(a.revenue):null,
  net,orders,stock:c?.sample?c.stock+'/'+c.sample:'—',score:0,action:''}
  }).filter(r=>r.handle!=='all'&&r.handle!=='allproducts'&&(r.impressions||r.sessions||r.chance))
@@ -232,7 +241,7 @@ export function rank(m:string,pages:Row[],pairs:Row[],ga:Analytics|null,shop:Sho
  rows.sort((a,b)=>b.score-a.score||b.impressions-a.impressions)
  if(shop&&!hasSales)errors.push('Shopify · недостъпни продажби ('+shop.status+')')
  const redirected=Array.from(resolved).filter(([a,b])=>a!==b).length
- return {rows,errors,redirected,redirectSource:shop?.redirectSource,indexComplete:shop?.indexComplete,
+ return {rows,errors,otherDestinations:rows.filter(r=>r.redirectTo).length,redirected,redirectSource:shop?.redirectSource,indexComplete:shop?.indexComplete,
  inputCount:resolved.size+exceptions.size,linkedCount:resolved.size,catalogSize:shop?.catalogSize,id:ga?.id,fallback:ga?.fallback,shared:ga?.shared,limited:ga?.limited,gaSessions:ga?.rows.reduce((n,x)=>n+x.sessions,0),
  gaPurchases:ga?.rows.reduce((n,x)=>n+x.purchases,0),gaRevenue:ga?round(ga.rows.reduce((n,x)=>n+x.revenue,0)):null,
  shopTotal:hasSales?shop?.totals[m]??{net:0,orders:0}:null,kind:shop?.status,unmapped:shop?.unmapped,supplementCount:rows.filter(r=>r.verified).length,matched:rows.filter(r=>known(r.handle)).length}
