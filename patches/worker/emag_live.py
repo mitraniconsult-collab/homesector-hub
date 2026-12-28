@@ -143,6 +143,8 @@ def install_live(app, auth, config):
                     try:
                         response = session.post('https://marketplace-api.emag.bg/api-3/category/read',
                             json={'id': int(key)}, auth=(user, password), timeout=12, allow_redirects=False)
+                        if key == ids[0]:
+                            print('emag_bg_check category', response.status_code, api_signal(response), flush=True)
                         if response.status_code in (401, 403, 429):
                             break
                         if response.status_code != 200:
@@ -207,7 +209,9 @@ def install_live(app, auth, config):
                 try:
                     lookup(candidates, user, password)
                     status = 'verified'
-                except Exception:
+                except Exception as exc:
+                    code = str(exc) if type(exc) is ValueError and str(exc) in ('format','unexpected','catalog','response') else type(exc).__name__
+                    print('emag_bg_check failed', code, flush=True)
                     status = 'failed'
                     for row in candidates.values():
                         row.pop('match', None)
@@ -223,11 +227,33 @@ def install_live(app, auth, config):
         auth(authorization)
         with lock:
             age = time.time() - state.get('finished', 0)
-            if state.get('phase') != 'running' and age > (21600 if state.get('phase') == 'done' else 300):
+            if state.get('phase') != 'running' and age > (21600 if state.get('phase') == 'done' and state.get('lookup') != 'failed' else 300):
                 state.clear()
                 state.update(phase='running', scanned=0)
                 threading.Thread(target=discover, daemon=True).start()
             return dict(state)
+
+
+def api_signal(response):
+    # Log fixed labels only. Never log URLs, bodies, identifiers, or headers.
+    try:
+        data = response.json()
+    except ValueError:
+        return 'non_json'
+    if not isinstance(data, dict):
+        return 'shape'
+    msg = str(data.get('messages', '')).lower()
+    if 'ip address' in msg or 'whitelist' in msg or 'ip is' in msg:
+        return 'ip_filter'
+    if 'credential' in msg or 'password' in msg or 'authentication' in msg:
+        return 'authentication'
+    if 'permission' in msg or 'access denied' in msg:
+        return 'permission'
+    if data.get('isError'):
+        return 'api_error'
+    if data.get('messages'):
+        return 'messages'
+    return 'list' if isinstance(data.get('results'), list) else 'shape'
 
 
 def lookup(rows, user, password):
@@ -238,6 +264,8 @@ def lookup(rows, user, password):
             resp = session.get('https://marketplace-api.emag.bg/api-3/documentation/find_by_eans',
                 params=[('eans[]', e) for e in batch], auth=(user, password),
                 timeout=20, allow_redirects=False)
+            if not i or resp.status_code != 200:
+                print('emag_bg_check lookup', resp.status_code, api_signal(resp), flush=True)
             if resp.status_code != 200:
                 raise ValueError('catalog')
             result = resp.json()
