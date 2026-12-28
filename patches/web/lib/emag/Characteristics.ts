@@ -29,9 +29,9 @@ export function attributes(category:string,p:Product,description:string,schemas:
   const set=facts.get(k)||new Set<string>();set.add(value);facts.set(k,set);
  }
  const clean=description.replace(/<\/(?:p|tr|li|div|h[1-6])>|<br[^>]*>/gi,"\n").replace(/<\/t[dh]>/gi," ").replace(/<[^>]*>/g,"").replace(/&nbsp;|\u00a0/g," ");
- const lines=clean.split(/[\n;]/).map(x=>x.trim());
+ const lines=clean.split(/[\n;]|[|•](?=\s*[^:|•\n]{2,45}:)/u).map(x=>x.trim());
  for(const line of lines){
-  const pair=line.match(/^[•*–-]?\s*([^:]{2,45}):\s*(.+)$/u);
+  const pair=line.replace(/^Технически характеристики:\s*/iu,"").match(/^[•*–-]?\s*([^:]{2,45}):\s*(.+)$/u);
   if(pair)add(pair[1],norm(pair[1])==="състав"?pair[2].split(". ")[0].replace(/[.]$/u,""):pair[2]);
  }
  for(const opt of p.options||[])if(opt.value!=="Default Title")add(opt.name,opt.value);
@@ -54,6 +54,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
   if(mix)add("Състав",mix);
  }
  if(category==="1566"&&/^декоративна възглавница /iu.test(p.title))add("Тип продукт","Декоративна възглавница");
+ if(category==="1566"&&/^възглавница за под(?:\s|,)/iu.test(p.title))add("Тип продукт","Възглавница за под");
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
  const fields=(schema?.fields||[]).map(({id,name,values})=>{
@@ -75,6 +76,10 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(selected.every(Boolean)&&new Set(selected).size===2)return {id,name,value:selected.join(" / "),selected};
    }
   }
+  // A clip count is not drying length. Accept only an explicit, unambiguous
+  // capacity in metres and only when it also matches an allowed eMAG value.
+  if(category==="1658"&&id===8051&&[...candidates].some(x=>!/^\d+(?:[.,]\d+)?\s*[мm]$/u.test(x)||Number(x.replace(",",".").replace(/\s*[мm]$/u,""))<=0))
+   return {id,name,value:"",selected:[]};
   const exact=values.filter(x=>candidates.has(norm(x)));
   const value=candidates.size===1&&exact.length===1?exact[0]:"";
   return {id,name,value,selected:value?[value]:[]};
