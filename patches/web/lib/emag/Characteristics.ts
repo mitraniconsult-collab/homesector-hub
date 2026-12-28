@@ -18,13 +18,15 @@ const local:Schemas={
   field(5401,"Цвят",["Cлонова кост","Бежов"])]}
 };
 const norm=(s:string)=>s.normalize("NFC").toLowerCase().replace(/^cлонова/,"слонова").replace(/\s+/g," ").trim();
+// BG category/read returns display labels such as "Цвят:". Keep values and API IDs intact.
+const fieldKey=(label:string)=>norm(label).replace(/\s*[:：]$/u,"");
 const colors="Бял Черен Сив Бежов Зелен Син Розов Червен Оранжев Кафяв Златист Сребрист Жълт Прозрачен Натурален".split(" ").concat("Слонова кост");
 const materials="Стъкло Метал Дърво Бамбук MDF Керамика Порцелан Пластмаса Памук Полиестер Жакард Кадифе Лен Ратан Юта Силикон".split(" ").concat("Неръждаема стомана","Мангово дърво");
 export function attributes(category:string,p:Product,description:string,schemas:Schemas={}):Result{
  if(!Object.prototype.hasOwnProperty.call(categoryLabels,category))throw Error("category");
  const facts=new Map<string,Set<string>>();
  function add(name:string,v:string){
-  const k=norm(name),value=v.trim();
+  const k=fieldKey(name),value=v.trim();
   if(!k||!value||value.length>240||/[<>]/.test(value))return;
   const set=facts.get(k)||new Set<string>();set.add(value);facts.set(k,set);
  }
@@ -58,8 +60,8 @@ export function attributes(category:string,p:Product,description:string,schemas:
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
  const fields=(schema?.fields||[]).map(({id,name,values})=>{
-  const candidates=new Set(Array.from(facts.get(norm(name))||[],norm));
-  if(!candidates.size&&norm(name)==="тип продукт"){
+  const candidates=new Set(Array.from(facts.get(fieldKey(name))||[],norm));
+  if(!candidates.size&&fieldKey(name)==="тип продукт"){
    const prefix=norm(parts[0]);
    const options=values.filter(x=>prefix===norm(x)||prefix.startsWith(norm(x)+" "));
    if(options.length===1)candidates.add(norm(options[0]));

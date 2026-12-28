@@ -14,4 +14,18 @@ assert.equal(floor("Материал: Памук | Цвят: Зелен").ready,
 assert.equal(attributes("1566",{title:"Пълнеж за декоративна възглавница"},"Материал: Памук | Цвят: Бежов").ready,false);
 assert.equal(attributes("1525",{title:"Рафт"},"").ready,false);
 assert.equal(floor("Материал: Памук | Плюш | Цвят: Бежов").ready,false);
-console.log("13 passed")
+const bg=(color,desc="",name="Цвят:")=>attributes("3241",{
+ title:"Детски стол atmosphera Mini Baya",options:[{name:"Цвят",value:color}]
+},desc,{"3241":{allowed:true,fields:[
+ {id:5704,name:"Тип продукт:",values:["Детски стол"]},
+ {id:5401,name,values:["Бял","Сив"]},
+ {id:6372,name:"Материал :",values:["Дърво"]}
+]}});
+const good=bg("Бял","Материал: Дърво");
+assert.equal(good.ready,true);
+assert.deepEqual(good.fields.map(f=>[f.id,f.value]),[[5704,"Детски стол"],[5401,"Бял"],[6372,"Дърво"]]);
+assert.equal(bg("Бял","Материал: Дърво | Цвят: Сив").ready,false);
+assert.equal(bg("Бял:","Материал: Дърво").ready,false);
+assert.equal(bg("Бял","Материал: Дърво","Цвят на рамката:").ready,false);
+assert.equal(bg("Бял").ready,false);
+console.log("19 passed")
