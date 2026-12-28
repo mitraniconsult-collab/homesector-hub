@@ -210,7 +210,7 @@ def install_live(app, auth, config):
                     lookup(candidates, user, password)
                     status = 'verified'
                 except Exception as exc:
-                    code = str(exc) if type(exc) is ValueError and str(exc) in ('format','unexpected','catalog','response') else type(exc).__name__
+                    code = str(exc) if type(exc) is ValueError and str(exc) in ('format','unexpected','catalog','response','bucket','product','identity','incomplete') else type(exc).__name__
                     print('emag_bg_check failed', code, flush=True)
                     status = 'failed'
                     for row in candidates.values():
@@ -264,6 +264,20 @@ def ean_results(data, batch):
         return raw
     if isinstance(raw, dict) and raw:
         items = []
+        if any(isinstance(v, dict) and 'products' in v for v in raw.values()):
+            if set(raw) != set(batch):
+                raise ValueError('incomplete')
+            for code, bucket in raw.items():
+                if not isinstance(bucket, dict) or not isinstance(bucket.get('products'), list) or bucket.get('errors') or bucket.get('isError'):
+                    raise ValueError('bucket')
+                for product in bucket['products']:
+                    if not isinstance(product, dict) or not product.get('part_number_key'):
+                        raise ValueError('product')
+                    eans = product.get('eans', [code])
+                    if not isinstance(eans, list) or code not in map(str,eans):
+                        raise ValueError('identity')
+                    items.append({**product, 'eans':[code]})
+            return items
         for key, value in raw.items():
             group = value if isinstance(value, list) else [value]
             if not group or not all(isinstance(v, dict) and isinstance(v.get('eans'), list) and
