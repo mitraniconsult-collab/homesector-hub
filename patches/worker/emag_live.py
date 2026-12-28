@@ -256,6 +256,25 @@ def api_signal(response):
     return 'list' if isinstance(data.get('results'), list) else 'shape'
 
 
+def ean_results(data, batch):
+    if not isinstance(data, dict) or data.get('isError') is not False or data.get('messages'):
+        raise ValueError('response')
+    raw = data.get('results')
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, dict) and raw:
+        items = []
+        for key, value in raw.items():
+            group = value if isinstance(value, list) else [value]
+            if not group or not all(isinstance(v, dict) and isinstance(v.get('eans'), list) and
+                    ((key in batch and key in map(str, v['eans'])) or
+                     (key == v.get('part_number_key') and key not in batch)) for v in group):
+                raise ValueError('format')
+            items.extend(group)
+        return items
+    raise ValueError('response')
+
+
 def lookup(rows, user, password):
     codes = sorted(rows)
     with requests.Session() as session:
@@ -269,10 +288,21 @@ def lookup(rows, user, password):
             if resp.status_code != 200:
                 raise ValueError('catalog')
             result = resp.json()
-            if result.get('isError') is not False or result.get('messages') or not isinstance(result.get('results'), list):
-                raise ValueError('response')
+            try:
+                records = ean_results(result, batch)
+            except ValueError:
+                raw = result.get('results') if isinstance(result, dict) else None
+                def shape(obj, depth=0):
+                    if depth < 3 and isinstance(obj, dict):
+                        safe = ('isError','results','messages','data','items','products','eans','ean','part_number_key','product_name','vendor_has_offer','allow_to_add_offer','id','total','count')
+                        return [(k if k in safe else 'key',shape(v,depth+1)) for k,v in list(obj.items())[:12]]
+                    if depth < 3 and isinstance(obj, list):
+                        return [shape(obj[0],depth+1)] if obj else []
+                    return type(obj).__name__
+                print('emag_bg_check structure',shape(result),flush=True)
+                raise
             hits = {e:[] for e in batch}
-            for hit in result['results']:
+            for hit in records:
                 if not isinstance(hit.get('eans'), list):
                     raise ValueError('format')
                 matched = set(map(str, hit['eans'])).intersection(batch)
