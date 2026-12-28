@@ -259,11 +259,11 @@ def api_signal(response):
 def lookup(rows, user, password):
     codes = sorted(rows)
     with requests.Session() as session:
-        for i in range(0, len(codes), 100):
-            batch = codes[i:i+100]
+        for i in range(0, len(codes), 25):
+            batch = codes[i:i+25]
             resp = session.get('https://marketplace-api.emag.bg/api-3/documentation/find_by_eans',
                 params=[('eans[]', e) for e in batch], auth=(user, password),
-                timeout=20, allow_redirects=False)
+                timeout=(8, 50), allow_redirects=False)
             if not i or resp.status_code != 200:
                 print('emag_bg_check lookup', resp.status_code, api_signal(resp), flush=True)
             if resp.status_code != 200:
