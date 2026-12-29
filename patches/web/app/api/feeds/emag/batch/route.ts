@@ -54,6 +54,24 @@ export async function POST(req:Request){
   await save("listing-queue",{lastImport:prev?.lastImport,created,until,stamp:x.stamp,items,reserved:[...x.reserved,...items]});
   return out({count:items.length,until});
  }
+ if(action==="retryRejected"){
+  const prev=await read<Batch>("listing-queue");
+  const file=await read<{time:number;ids:string[]}>("listing-attempt");
+  const conflict=()=>out({error:"Няма съвпадаща изтекла партида или данните са променени. Проверете отчета и Shopify."},409);
+  if(!prev?.until||prev.created!==finish||Date.now()<prev.until||!prev.items.length||
+     !file||!Number.isSafeInteger(file.time)||file.time<prev.created||file.time>=prev.until||
+     file.ids.join()!==prev.items.map(b=>b.id).join())return conflict();
+  if(cooling(prev)||Date.now()<file.time+240*60000)return waitMessage();
+  const x=await inspect(prev.items.map(b=>b.ean),prev.items);
+  if(!x.xml||x.stamp!==prev.stamp||x.current?.created!==finish||
+     JSON.stringify(x.items)!==JSON.stringify(prev.items))return conflict();
+  const latest=await read<Batch>("listing-queue");
+  const attempt=await read<{time:number}>("listing-attempt");
+  if(latest?.created!==finish||latest?.until!==prev.until||attempt?.time!==file.time)return conflict();
+  const created=Date.now(),until=created+240*60000;
+  await save("listing-queue",{...prev,created,until});
+  return out({count:prev.items.length,until,created,ids:file.ids});
+ }
  if(action==="finish"){
   const prev=await read<Batch>("listing-queue"),file=await read<{time:number;ids:string[]}>("listing-attempt");
   if(!prev?.until||!file||prev.created!==finish||file.time<prev.created||file.ids.join()!==prev.items.map(b=>b.id).join())return out({error:"Няма потвърдено изтегляне на тази партида."},409);
