@@ -107,7 +107,7 @@ function NewBatch(){
  const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
  const [next,setNext]=useState(0);
  const [attempt,stamp]=useState("");
- const [active,mark]=useState<{created:number;ids:string[]}|null>(null);
+ const [active,mark]=useState<{created:number;until:number;ids:string[]}|null>(null);
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):q.until?"XML е изтекъл. Проверете в eMAG дали е приет, преди да приключите партидата.":"Няма активна партида.";
  useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));setNext(x.next||0);if(x.until>0){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
@@ -117,7 +117,7 @@ function NewBatch(){
  const codes=list.trim().split(/[\s,;]+/);
  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
- if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="finish"){setNext(q.next);mark(null);}else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
+ if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="retryRejected"){mark(q);stamp("Още няма генериран XML за тази партида.")}else if(action==="finish"){setNext(q.next);mark(null);}else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
  return <details className="card"><summary>Нови продукти · eMAG №1752</summary>
@@ -127,6 +127,9 @@ function NewBatch(){
  <p>Характеристики · при липсваща схема или нееднозначна стойност новият продукт остава за проверка. XML №1752 създава чернови. Характеристиките се проверяват отделно в eMAG.</p>
  {active&&<DraftReview key={active.created} created={active.created}/>}
  <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
+ {active&&active.until<=Date.now()&&<button className="btn" disabled={busy} onClick={()=>{
+  if(window.confirm("Проверих отчета на eMAG за тази партида. Всички продукти са отхвърлени и няма приети редове. Да проверя отново същите продукти и да отворя XML за 4 часа? След това сверете категориите преди нов импорт."))void submit("retryRejected")
+ }}>Повтори изцяло отказана партида</button>}
  {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>
  <button className="btn" disabled={!list.trim()||busy} onClick={()=>submit("preview")}>Преглед на партидата</button>
