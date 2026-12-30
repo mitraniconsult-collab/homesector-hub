@@ -28,13 +28,13 @@ export async function POST(req:Request){
   const options=new Map<string,string>();
   let schemas:import("@/lib/emag/Characteristics").Schemas={};
   if(candidates.length){
-   const inspection=await inspect(candidates.map(v=>v.ean),undefined,true);
+   const inspection=await inspect(candidates.map(v=>v.ean),undefined,true,false,true);
    schemas=inspection.schemas;
    for(const e of inspection.entries){
     if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
     if(e.b?.option)options.set(e.ean,e.b.option);
-    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?"ok":"changed"):e.error||"invalid");
+    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
   return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
@@ -47,7 +47,7 @@ export async function POST(req:Request){
   if(!("lookup" in s)||s.lookup!=="verified")return out({error:"Няма потвърдена сверка с eMAG."},409);
   const selected=s.rows.filter(x=>x.match==="new"&&supported(x));
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
-  const x=await inspect(selected.map(v=>v.ean));
+  const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true);
   const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
   if(!items.length)return out({error:"Няма продукти, преминали проверките."},409);
   const latest=await read<Batch>("listing-queue");
