@@ -67,7 +67,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  });
  const items=entries.flatMap(x=>x.b?[x.b]:[]);
  const xml=items.length&&!reportOnly?listings(known,data.rows,items):"";
- return {entries,items,xml,stamp:registry.uploadedAt,reserved,current}
+ return {entries,items,xml,schemas,stamp:registry.uploadedAt,reserved,current}
 }
 
 type Candidate={ean:string;title:string;variant:string;sku:string;brand:string;category:string;qty:number;match?:"owned"|"attach"|"hold"|"new";pnk?:string};
