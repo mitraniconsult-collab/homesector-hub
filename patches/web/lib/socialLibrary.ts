@@ -3,7 +3,7 @@ import { defaultBrands } from "./socialDefaults";
 export type Slot={network:"facebook"|"instagram"; at:string; state:"waiting"|"claimed"|"scheduled"; receipt?:string};
 export type Entry = {
   brand: string; url: string; title: string; draft: string; media: string;
-  rights: boolean; approved: boolean; slots?: Slot[];
+  tvMood?:boolean; tvVariant?:string; tvEnabled?:boolean; rights: boolean; approved: boolean;slots?:Slot[];
 };
 
 function https(value: string) {
@@ -19,6 +19,10 @@ export function validEntry(e: Entry) {
     && e.url.length <= 2048 && https(e.url) && e.media.length <= 2048 && (!e.media || https(e.media))
     && !!e.title.trim() && e.title.length <= 500 && e.draft.length <= 3000
     && typeof e.rights === "boolean" && typeof e.approved === "boolean"
+    && (e.tvMood===undefined||typeof e.tvMood==="boolean")
+    && (e.tvEnabled===undefined||typeof e.tvEnabled==="boolean")
+    && (e.tvVariant===undefined||(typeof e.tvVariant==="string"&&(!e.tvVariant||/^\d{8,20}$/.test(e.tvVariant))))
+    && (!e.tvEnabled||(e.rights&&!!e.tvVariant&&/\.(mp4|webm|jpg|jpeg|png|webp)(\?|$)/i.test(e.media)))
     && (!e.approved || (e.rights && !!e.draft.trim()));
 }
 
@@ -31,3 +35,4 @@ export function recordKey(entry: Entry) {
   url.searchParams.sort();
   return entry.brand + "|" + url.href.replace(/\/$/, "");
 }
+
