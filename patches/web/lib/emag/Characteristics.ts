@@ -27,11 +27,13 @@ const materials="Стъкло Метал Дърво Бамбук MDF Керам�
 const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
  "3560238560235":{"sku":"116052","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre-verre-176.html","fields":{"5401":"Прозрачен","6372":"Стъкло"}},
  "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ"}},
+ "3560238909003":{"sku":"139578","category":"1544","url":"https://www.hesperide.com/fr/p/transat-suspendu-majorque-ardoise-70550.html","fields":{"6780":"112 cm","6862":"196 cm","7037":"Стомана"}},
+ "3560238902813":{"sku":"139772","category":"1545","url":"https://www.hesperide.com/en/p/square-extendable-garden-table-piazza-graphite-83868.html","fields":{"6780":"90 cm","6862":"90 cm","7094":"Алуминий","8489":"Разтегателна"}},
  "3560231537647":{"sku":"181271","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-cases-avec-portes-effet-chene-naturel-357.html","fields":{"6372":"ПДЧ"}},
  "3560231627867":{"sku":"181324","category":"1533","url":"https://www.5five.com/fr/p/caisson-6-tiroirs-effet-bois-naturel-2471.html","fields":{"6372":"ПДЧ"}},
  "3560231553562":{"sku":"185858","category":"343","url":"https://www.atmosphera.com/fr/p/pele-mele--mia--15559.html","fields":{"5401":"Бежов","6113":"За стена"}},
  "3560232569791":{"sku":"189564","category":"3596","url":"https://www.5five.com/fr/p/bocal-verre-couvercle-contour-acier-2l-3001.html","fields":{"5704":"Буркан","6372":"Стъкло"}},
- "3560233011428":{"sku":"190053","category":"3633","url":"https://www.5five.com/fr/p/planche-a-decouper-l-40-cm-4777.html","fields":{"6372":"Дърво"}},
+ "3560233011428":{"sku":"190053","category":"3633","url":"https://www.5five.com/fr/p/planche-a-decouper-l-40-cm-4777.html","fields":{"6372":"Дърво","7641":"Правоъгълна"}},
  "3560231058722":{"sku":"190268","category":"3615","url":"https://www.5five.com/fr/p/range-couverts-48-5x34x6-cm-beige-5185.html","fields":{"5704":"Тава за прибори","6372":"Полипропилен"}},
  "3560232560231":{"sku":"193219","category":"1549","url":"https://www.atmosphera.com/fr/p/toile--tida--61542.html","fields":{"6113":"С рамка"}},
  "3560232679292":{"sku":"193517","category":"1525","url":"https://www.5five.com/fr/p/etagere-2-cases-1-porte-effet-chene-naturel-3367.html","fields":{"6372":"ПДЧ"}},
@@ -59,8 +61,8 @@ const specifications:Record<string,{sku:string;category:string;url:string;fields
  "3560231055585":{"sku":"213042","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--rikaya--107261.html","fields":{"7037":"Дърво"}},
  "3560231145217":{"sku":"213072","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--saddle--107279.html","fields":{"7037":"Магнезиев оксид"}},
  "3560231145279":{"sku":"213074","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--narlon--107281.html","fields":{"7037":"Магнезиев оксид"}},
- "3560231023324":{"sku":"213711","category":"3510","url":"https://www.atmosphera.com/fr/p/suspension--adelia--107303.html","fields":{"7961":"E27"}},
- "3560231023492":{"sku":"213718","category":"3510","url":"https://www.atmosphera.com/en/p/pendant-light--alara--110610.html","fields":{"7961":"E27"}},
+ "3560231023324":{"sku":"213711","category":"3510","url":"https://www.atmosphera.com/fr/p/suspension--adelia--107303.html","fields":{"7551":"Стомана","7961":"E27"}},
+ "3560231023492":{"sku":"213718","category":"3510","url":"https://www.atmosphera.com/en/p/pendant-light--alara--110610.html","fields":{"7551":"Стомана","7961":"E27"}},
  "3560231023799":{"sku":"213727","category":"3513","url":"https://www.atmosphera.com/en/p/floor-lamp--alitha--110170.html","fields":{"6779":"100 cm","7551":"Керамика","7961":"E27"}},
  "3560231049980":{"sku":"214076","category":"1565","url":"https://www.atmosphera.com/fr/p/vase--della--107491.html","fields":{"5401":"Многоцветен","6372":"Доломит"}},
  "3560231153175":{"sku":"214117","category":"3499","url":"https://www.atmosphera.com/en/p/artificial-potted-plant--lora--109650.html","fields":{"5464":"Интериор"}},
@@ -112,7 +114,9 @@ const specifications:Record<string,{sku:string;category:string;url:string;fields
  "3560238597439":{"sku":"193556D","category":"2997","url":"https://www.5five.com/fr/p/chaise-taupe-4820.html","fields":{"6876":"54.5 cm","7094":"Полипропилен"}},
  "3560233017789":{"sku":"204947A","category":"2086","url":"https://www.5five.com/fr/p/distributeur-de-savon-gris-4615.html","fields":{"6372":"Стъкло"}},
  "3560231650520":{"sku":"184913C","category":"2997","url":"https://www.atmosphera.com/en/p/armchair--celeste--53099.html","fields":{"6876":"54 cm","7094":"Стомана"}},
- "3560231079369":{"sku":"212431A","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin--floe--98634.html","fields":{"6372":"Полиестер"}}
+ "3560231079369":{"sku":"212431A","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin--floe--98634.html","fields":{"6372":"Полиестер"}},
+ "3560231010768":{"sku":"165852Q","category":"1544","url":"https://www.hesperide.com/en/p/folding-and-stackable-garden-sun-lounger-decima-linen---mahogany-brown-97935.html","fields":{"5704":"Шезлонг","6780":"64 cm","6862":"142 cm","7037":"Алуминий"}},
+ "3560231011284":{"sku":"210886E","category":"1544","url":"https://www.hesperide.com/en/p/folding-and-stackable-garden-deck-chair-mirael-anthracite---graphite-97682.html","fields":{"5704":"Стол","6780":"59 cm","6862":"93 cm","7037":"Стомана"}}
 };
 export function attributes(category:string,p:Product,description:string,schemas:Schemas={}):Result{
  if(!Object.prototype.hasOwnProperty.call(categoryLabels,category))throw Error("category");
@@ -271,11 +275,11 @@ export function attributes(category:string,p:Product,description:string,schemas:
    // Preserve conflicts and every original Shopify fact for manual inspection.
    const equivalents:Record<string,string[]>={
     "ПДЧ":["агломерат e1","пдч e1"],
-    "Доломит":["керамика"],
+    "Доломит":["керамика"],"E14":["e14 (ses)"],
     "Бежов":["бежов (натурал)"],"Златист":["златна"],
     "Полиестер":["фланел и шерпа","фланел"],
     "MDF":["mdf, fsc сертифицирани материали","mdf с текстилна тапицерия"],
-    "Стъкло":["издръжливо стъкло, лесно за почистване"],
+    "Стъкло":["издръжливо стъкло, лесно за почистване и поддръжка."],
     "Стомана":["метал"],
    };
    for(const v of equivalents[official]||[])candidates.delete(v);
