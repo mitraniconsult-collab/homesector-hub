@@ -43,3 +43,21 @@ PYTHONPATH=patches/worker python -m unittest phone.test_mcp_tasks phone.test_tas
 Проверката стартира истински local FastAPI HTTP listener на случаен свободен порт и MCP subprocess; SDK клиентът извършва initialize, list tools, create, read, retry, conflict и невалидни заявки. Няма задача в опашката. След теста процесът и временната база се премахват.
 
 Следваща граница: ChatGPT Plugins → Add custom MCP server, само ако акаунтът го позволява. За частен тест проучете Secure MCP Tunnel към stdio; иначе отделен HTTPS Streamable HTTP endpoint със стандартна OAuth защита, identity mapping и RBAC. Не публикувайте локалния токен или незащитен bridge. Връзката към ChatGPT, човешкото одобрение и реалната опашка още не са внедрени. За справка: https://developers.openai.com/plugins/deploy/connect-chatgpt и https://developers.openai.com/plugins/concepts/mcp-server.
+
+## Инкремент 3 — операторски преглед в Hub (частна симулация)
+
+- В съществуващия телефонен раздел се появява таб „Задачи от ChatGPT“ само за `operator` и `admin`, при `PHONE_TASK_DRAFTS=enabled` и отделен `PHONE_TASK_REVIEW=enabled`, само в частна simulation инстанция. Няма достъп от public demo или pilot. Използва настоящия server-side proxy на Hub, без да дава draft token на браузъра.
+- Табът показва фиктивната поръчка, целта, дата, срок, броя чакащи и до 100 записи (чакащите първи). Операторът може да отбележи „Прегледана“ или „Отхвърлена“ след потвърждение. Това е административен преглед, **не разрешение за телефонно обаждане**. Записва се псевдонимният Hub actor и момент на преглед, но не се връщат към MCP. Споделеният вход на Hub не доказва самоличност на конкретен служител; индивидуална автентикация остава задължителна за пилота.
+- `task_reviews` е добавъчна SQLite миграция, без промяна на старите чернови. Решенията са атомарни, противоречиво повторение връща 409; същото решение е идемпотентно. При изтичане на черновата се чисти и прегледът. Повторно създаване със същия request_id в рамките на срока не нулира решението. MCP вижда draft/reviewed/dismissed и `requires_review` според състоянието; `dialed` винаги е false.
+- Тестът за пълния локален протокол вече включва: MCP create → Hub worker authenticated review → MCP get. Няма промяна в Shopify и няма телефонна задача.
+- За да включите в частна staging инстанция, първо следвайте отделните инструкции за защитен симулационен deployment от PHONE.md; задайте и двата флага и самостоятелните токени. Отварянето на таба изисква Hub user role. Изключването на PHONE_TASK_REVIEW скрива таба и отказва преглед. Премахването на PHONE_TASK_DRAFTS спира и intake. Не пускайте този код в production до отделно одобрение.
+
+```bash
+PYTHONPATH=patches/worker python -m unittest phone.test_task_review phone.test_mcp_tasks phone.test_task_drafts phone.test_phone -v
+node --check public/phone/ui.js
+node patches/worker/phone/test-review-ui.cjs
+# Optional real browser test (requires a working Chromium executable and Playwright):
+PHONE_CHROMIUM_EXECUTABLE=/path/to/chromium PYTHONPATH=patches/worker python -m unittest phone.test_review_ui -v
+```
+
+Следващата стъпка е частен endpoint или Secure MCP Tunnel, проверка на поддръжката в ChatGPT акаунта и лични права. Публичният sandbox не е подходящ за общата опашка от задачи. Интеграцията в акаунта на ChatGPT и публикуването на staging не се считат за завършени от локалния тест.
