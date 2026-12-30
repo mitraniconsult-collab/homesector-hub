@@ -58,13 +58,13 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    const name=v.variant==="53094796230923"&&v.sku==="103134H"&&v.title==="Свещ без аромат atmosphera Olia, Топка, Диаметър 1"?v.title.replace(", Диаметър 1",""):v.title;
    const title=name+(label?", "+label:"");
    if(title.length>255)throw Error("longTitle");
-   const gross=cents(v.gross),net=Math.round(gross*5/6);
+   const gross=cents(v.gross),rounded=Math.round(gross*5/6),net=Math.round(rounded*6/5)===gross?rounded:Math.round(gross*500/6)/100;
    if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100)||!Number.isSafeInteger(v.qty)||!v.qty||v.qty<1||v.qty>b.units)throw Error("commercial");
    const description=descriptionFor(v);
    if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com")||!description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(description))throw Error("content");
    const web=new URL(v.web);
    if(label)web.searchParams.set("variant",v.variant);
-   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+description:description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(2),stock:String(v.qty)};
+   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+description:description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(Number.isInteger(net)?2:4),stock:String(v.qty)};
    if(b.pnk)fields.part_number_key=b.pnk;
    return "<product>"+Object.entries(fields).map(([k,val])=>"<"+k+">"+escape(val)+"</"+k+">").join("")+"</product>"
  });

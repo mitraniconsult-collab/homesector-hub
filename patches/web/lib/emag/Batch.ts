@@ -5,7 +5,7 @@ import {listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type A
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={lastImport?:number;created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
-export async function inspect(codes:string[],pending?:Approval[],reportOnly=false){
+export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
@@ -56,7 +56,8 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
     capacity=values.join(" × ")+" см";
    }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
-   const b:Approval=pending?.find(x=>x.ean===ean)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   const original=pending?.find(x=>x.ean===ean);
+   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
    try{listings(known,data.rows,[b])}catch(e){return {ean,details,error:e instanceof Error?e.message:"invalid"}}

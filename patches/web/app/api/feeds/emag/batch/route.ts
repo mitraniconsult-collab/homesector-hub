@@ -57,19 +57,24 @@ export async function POST(req:Request){
  if(action==="retryRejected"){
   const prev=await read<Batch>("listing-queue");
   const file=await read<{time:number;ids:string[]}>("listing-attempt");
-  const conflict=()=>out({error:"Няма съвпадаща изтекла партида или данните са променени. Проверете отчета и Shopify."},409);
+  const conflict=(reason:string)=>out({error:"Спряно повторение · "+reason},409);
   if(!prev?.until||prev.created!==finish||Date.now()<prev.until||!prev.items.length||
      !file||!Number.isSafeInteger(file.time)||file.time<prev.created||file.time>=prev.until||
-     file.ids.join()!==prev.items.map(b=>b.id).join())return conflict();
+     file.ids.join()!==prev.items.map(b=>b.id).join())return conflict("Датата или списъкът на изтеглените продукти не съвпадат.");
   if(cooling(prev)||Date.now()<file.time+240*60000)return waitMessage();
-  const x=await inspect(prev.items.map(b=>b.ean),prev.items);
-  if(!x.xml||x.stamp!==prev.stamp||x.current?.created!==finish||
-     JSON.stringify(x.items)!==JSON.stringify(prev.items))return conflict();
+  const codesRetry=prev.items.map(b=>b.ean);
+  const x=await inspect(codesRetry,prev.items,false,true);
+  const problems=x.entries.filter(e=>!e.b).map(e=>e.ean+" "+(e.error||"invalid"));
+  if(problems.length)return conflict(problems.join(", "));
+  if(x.stamp!==prev.stamp)return conflict("Регистърът е променен.");
+  if(!x.xml||x.current?.created!==finish||x.items.length!==prev.items.length)return conflict("Продуктите са променени или липсва XML.");
+  const changes=x.items.flatMap((item,i)=>item.gross===prev.items[i].gross?[]:[{sku:item.sku,ean:item.ean,from:prev.items[i].gross,to:item.gross}]);
+  if((changes.length||approved?.length)&&JSON.stringify(approved)!==JSON.stringify(changes))return out({changes});
   const latest=await read<Batch>("listing-queue");
   const attempt=await read<{time:number}>("listing-attempt");
-  if(latest?.created!==finish||latest?.until!==prev.until||attempt?.time!==file.time)return conflict();
+  if(latest?.created!==finish||latest?.until!==prev.until||attempt?.time!==file.time)return conflict("Конкурентна промяна на партидата.");
   const created=Date.now(),until=created+240*60000;
-  await save("listing-queue",{...prev,created,until});
+  await save("listing-queue",{...prev,items:x.items,reserved:prev.reserved.map(b=>x.items.find(i=>i.id===b.id&&i.ean===b.ean)??b),created,until});
   return out({count:prev.items.length,until,created,ids:file.ids});
  }
  if(action==="finish"){
