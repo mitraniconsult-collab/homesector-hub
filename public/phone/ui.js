@@ -6,6 +6,7 @@ const labels = {
   change_requested:"Иска промяна", cancellation_requested:"Иска отказ", unavailable_stock:"Проверка на наличност",
   human_review:"Нужен е служител", unknown_eta:"Непотвърден срок", paid:"Платена", cod:"Наложен платеж",
   voicemail:"Гласова поща", uncertain:"Неясен отговор", cancelled:"Анулирана", fulfilled:"Изпратена",
+  draft:"За преглед", reviewed:"Прегледана", dismissed:"Отхвърлена", shipping_update:"Известие за изпращане", order_confirmation:"Потвърждение на поръчка", delivery_coordination:"Уточняване на доставка", availability_update:"Информация за наличност", callback:"Обратно обаждане",
   duplicate:"Двойна поръчка", timeout:"Изтекло време", done:"Завършен", delivered:"Доставена",
   refused:"Отказана", returned:"Върната", blocked:"Блокиран"
 };
@@ -47,6 +48,7 @@ class Phone extends HTMLElement {
       this.data=d;
       if(cmd==="simulate"){this.selected=d.selected;this.tab="list";this.filter=this.query=this.market=""}
       this.render();
+      if(cmd==="task_review")this.querySelector("[role=status]").textContent="Прегледът е записан. Не е извършено обаждане.";
       if(cmd==="settings")this.querySelector("[role=status]").textContent="Настройките са запазени.";
     }catch(e){this.error(e.message)}
   }
@@ -57,6 +59,12 @@ class Phone extends HTMLElement {
     if(a==="reload")await this.call();
     if(a==="open"){this.selected=v;this.render();this.querySelector(".details")?.scrollIntoView({block:"nearest"})}
     if(a==="stop")await this.call("stop");
+    if(a==="task_review"){
+      if(!confirm((b.dataset.decision==="reviewed"?"Отбележи прегледана":"Отхвърли")+"? Не се извършва обаждане."))return;
+      b.disabled=true;
+      await this.call(a,b.dataset.decision,v);
+      if(b.isConnected)b.disabled=false;
+    }
     if(a==="simulate"){b.disabled=true;await this.call(a,this.querySelector("#scenario").value);b.disabled=false}
     if(a==="voice"){
       if(this.stopVoice){this.stopVoice();return}
@@ -71,12 +79,13 @@ class Phone extends HTMLElement {
   }
   render(){
     const d=this.data,s=d.settings, sim=d.mode==="simulation";
+    if(this.tab==="tasks"&&!d.taskReviewReady)this.tab="list";
     this.innerHTML=`<div class="top"><div><h1>AI телефонен асистент</h1>
       <div class="sub">${sim?"Симулация · Само тестови данни":s.dry?"Проверка без набиране":"Ограничен пилот"} · ${s.stop||!s.enabled?"Набирането е изключено":"Опашката е включена"}</div></div>
       <div class="line"><button data-a="reload">Опресни</button>${d.role!=="viewer"?'<button class="stop" data-a="stop">■ Спри набиранията</button>':""}</div></div>
-      <div class="tabs">${[["list","Разговори"],["test","Тестов разговор"],["settings","Настройки"]].map(([k,t])=>`<button data-a="tab" data-v="${k}" aria-pressed="${this.tab===k}">${t}</button>`).join("")}</div>
+      <div class="tabs">${[["list","Разговори"],...(d.taskReviewReady?[["tasks","Задачи от ChatGPT"]]:[]),["test","Тестов разговор"],["settings","Настройки"]].map(([k,t])=>`<button data-a="tab" data-v="${k}" aria-pressed="${this.tab===k}">${t}</button>`).join("")}</div>
       <div role="alert"></div><div role="status"></div>`;
-    this.insertAdjacentHTML("beforeend",this.tab==="list"?this.list():this.tab==="test"?this.test():this.settings());
+    this.insertAdjacentHTML("beforeend",this.tab==="list"?this.list():this.tab==="test"?this.test():this.tab==="tasks"?this.tasks():this.settings());
     if(this.tab==="list")this.rows();
   }
   list(){
@@ -110,6 +119,16 @@ class Phone extends HTMLElement {
     ${admin&&d.mode==="pilot"&&a?`<div class="line"><input id="cost" placeholder="Фактура, USD" value="${a.actual_micros==null?"":a.actual_micros/1e6}"><button data-a="cost">Запиши разход</button><input id="reconcile" placeholder="Conversation ID" value="${escapeHTML(a.conversation||"")}"><button data-a="reconcile" data-v="${a.id}">Свери с ElevenLabs</button></div>`:""}`:""}</section>`;
   }
 
+  tasks(){
+    const d=this.data.taskDrafts;
+    if(!d)return '<section class="panel"><h2>Задачи от ChatGPT</h2><p>Данните са временно недостъпни. Опреснете.</p></section>';
+    return `<section class="panel tasks"><div class="top"><div><h2>Задачи от ChatGPT</h2>
+      <p class="sub">Само фиктивни поръчки · Прегледът не разрешава набиране.</p></div><b>${d.pending} за преглед / ${d.total} общо</b></div>
+      ${d.total>d.items.length?'<p>Показани са до 100 задачи, с приоритет на чакащите.</p>':""}
+      <div class="task-list">${d.items.map(t=>`<article class="task-card"><div><b>${escapeHTML(t.order_ref)}</b><p>${label(t.purpose)} · ${time(t.created_at)}</p><small>Изтича: ${time(t.expires_at)}</small></div>
+        <span class="tag ${t.status==="draft"?"review":t.status==="reviewed"?"confirmed":""}">${label(t.status)}</span>
+        ${t.status==="draft"?`<div class="line"><button class="primary" data-a="task_review" data-v="${escapeHTML(t.id)}" data-decision="reviewed">Отбележи прегледана</button><button data-a="task_review" data-v="${escapeHTML(t.id)}" data-decision="dismissed">Отхвърли</button></div>`:`<small>Решение: ${time(t.reviewed_at)} · Без обаждане</small>`}</article>`).join("")||'<p>Няма задачи. Създайте тестова чернова през MCP.</p>'}</div></section>`;
+  }
   test(){
     return `<section class="panel test"><h2>Пробна поръчка</h2>
       <p>Панел Колва · 1 бр. · 79,00 € · Офис на Еконт</p>
