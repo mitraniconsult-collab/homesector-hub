@@ -12,12 +12,12 @@ function Fields({spec}:{spec?:Spec}){
  if(!spec)return null;
  return <details><summary>{spec.source} · {spec.fields.filter(f=>f.value).length}/{spec.fields.length} попълнени</summary>
  {spec.fields.map(f=><div key={f.id}>{f.name} (№{f.id}) · <strong>{f.value||"За проверка"}</strong></div>)}
- <small>Shopify · {Object.entries(spec.facts).map(([k,v])=>k+" = "+v.join(" / ")).join(" · ")||"Няма извлечени стойности"}</small></details>
+ {spec.manufacturer&&<div><a href={spec.manufacturer} target="_blank" rel="noopener noreferrer">Каталог на производителя</a></div>}<small>Shopify · {Object.entries(spec.facts).map(([k,v])=>k+" = "+v.join(" / ")).join(" · ")||"Няма извлечени стойности"}</small></details>
 }
 function exportDetails(rows:Review[]){
  const items=rows.map(r=>({id:r.id,ean:r.ean,name:r.title,category_id:r.category,check:r.error,source:r.details?.source,
   characteristics:r.details?.fields.flatMap(f=>f.selected.map(value=>({id:f.id,value}))),
-  missing:r.details?.fields.filter(f=>!f.value).map(f=>f.name),shopify:r.details?.facts}));
+  missing:r.details?.fields.filter(f=>!f.value).map(f=>f.name),manufacturer:r.details?.manufacturer,shopify:r.details?.facts}));
  const url=URL.createObjectURL(new Blob([JSON.stringify(items,null,2)],{type:"application/json"}));
  const a=document.createElement("a");a.href=url;a.download="emag-bg-characteristics-review.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
 }
@@ -36,6 +36,149 @@ function DraftReview({created}:{created:number}){
  {rows.map(x=><div key={x.ean}>№{x.id} · {x.title} · {x.ean} {x.error&&" · "+x.error}<Fields spec={x.details}/></div>)}</div>
 }
 type CatalogData={schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;supported:boolean}[]};
+// Manual eMAG.bg EAN search, 2026-12-30. Informational only, never attach by title.
+const reviewed:Record<string,{pnk:string;note:string;title:string}>={
+ "3560233841230": {
+  "pnk": "D45LY63BM",
+  "note": "Типът в eMAG е парфюмиран восък. Свери аромата.",
+  "title": "Ароматна свещ Ilan 130гр, Кадифено Червено Стъкло, 28ч Горене"
+ },
+ "3560232864193": {
+  "pnk": "D0WYWJ3BM",
+  "note": "Бамбук, 46 см",
+  "title": "Изкуствен бамбук 46 см, Atmosphera, естествен, със саксия от естествени материали"
+ },
+ "3560237549996": {
+  "pnk": "D8KSJCMBM",
+  "note": "Green Harmony, размерите са закръглени",
+  "title": "Поставка за сапун, Green Harmony, Керамика, Зелено, 14x10x3 см"
+ },
+ "3560237583273": {
+  "pnk": "DXNNH2YBM",
+  "note": "Свери материалите и размерите",
+  "title": "Кутия за съхранение с 2 чекмеджета, 20 x 25 x 14,5, кафява"
+ },
+ "3560239402312": {
+  "pnk": "DYH7HSMBM",
+  "note": "Red Berries срещу Wildberry",
+  "title": "Свещ Nina XL Wildberry, Ароматна, 13,5x12,5 см, 500 гр"
+ },
+ "3560231051976": {
+  "pnk": "D2F09C3BM",
+  "note": "4 подложки, провери стойката",
+  "title": "Комплект от 4 поставки за чаши Marble, метална поставка, 11 x 5 см"
+ },
+ "3560232708466": {
+  "pnk": "D12S4MYBM",
+  "note": "Natureo, провери цвета",
+  "title": "Тоалетна четка с опора Resin Natureo, полимер, дърво, 9,1 x H 35,5 cm"
+ },
+ "3560232782428": {
+  "pnk": "D6YRXPYBM",
+  "note": "Бежов, 60 л",
+  "title": "Кош за пране, бежов, пластмасов, 60 литра, 35,2 x 45 x H 65,8 cm"
+ },
+ "3560233808875": {
+  "pnk": "DV2JNCMBM",
+  "note": "Слонова кост срещу крем",
+  "title": "Покривало за легло, Ресни, 130 х 180 см, Памук, Крем"
+ },
+ "3560234489660": {
+  "pnk": "DKMQRFYBM",
+  "note": "Fixy срещу Edge",
+  "title": "Комплект от 3 рафта 5five Simply Smart Edge, MDF, естествен, лесен монтаж"
+ },
+ "3560238658659": {
+  "pnk": "DH7S0KMBM",
+  "note": "Провери десена Jungle",
+  "title": "Памучен килим, 120x170 см, зелен"
+ },
+ "3560239460695": {
+  "pnk": "DNV0NCMBM",
+  "note": "Роза, 500 мл, провери серията Kili",
+  "title": "Масло с аромат на роза, 500 мл"
+ },
+ "3560239460770": {
+  "pnk": "D940MZMBM",
+  "note": "Сандалово дърво, 500 мл, провери серията Kili",
+  "title": "Масло с аромат на сандалово дърво, 500 мл"
+ },
+ "3560232601927": {
+  "pnk": "DHYN483BM",
+  "note": "Провери модела Rivi и вида палма",
+  "title": "Изкуствена палма Atmosphera 52 см, в черна саксия, естествен вид, тропически декор"
+ },
+ "3560237546131": {
+  "pnk": "DHJ750YBM",
+  "note": "Joia срещу 5five Premium, различна марка и комплект",
+  "title": "Комплект кърпи 5five Premium, памук 560гр, горчица, 30х50см"
+ },
+ "3560231557874": {
+  "pnk": "DT5G4VMBM",
+  "note": "40 л срещу Erader 45 л",
+  "title": "Кош за пране Erader, плетен, 38x22xH 55 см, 45 литра"
+ },
+ "3560233526007": {
+  "pnk": "D7VMPJ3BM",
+  "note": "Alix, черна, Ø38 см",
+  "title": "Холна маса, Atmosphera, модел Alix, черна, кръгъл плот 38 см и заоблен крак, елегантен аксесоар за хол и спалня, идеална за бохо, винтидж и минималистичен стил, компактна и декоративна"
+ },
+ "3560234469334": {
+  "pnk": "D0Q7TLMBM",
+  "note": "Провери десена и цвета на Lilou",
+  "title": "Възглавница с жълт люляк 45x45"
+ },
+ "3560238322093": {
+  "pnk": "DV34L1BBM",
+  "note": "Провери обема 65 л",
+  "title": "Бамбуков кош за пране Sicel, 40 x 40 x 58 см"
+ },
+ "3560231042615": {
+  "pnk": "D4B5KY2BM",
+  "note": "2 нива, черен, 49,5 см",
+  "title": "Сушилник за съдове, 5five Simply Smart, 2 нива, стабилна метална конструкция с отцедник и поставка за прибори, цялостна система за организация на кухнята, модерен и функционален дизайн, 49.5x37x30 см, черен"
+ },
+ "3560231558598": {
+  "pnk": "D40GJX2BM",
+  "note": "Златист, 48 см, провери MDF",
+  "title": "Етажерка за стена, метална, 48 x 12 x 20 см, желязо и MDF, златиста"
+ },
+ "3560233568908": {
+  "pnk": "DM6K7N7BM",
+  "note": "Провери нюанса лешник",
+  "title": "Маса за кафе Atmosphera ALIX кръгла, кафяви нюанси, diameter 38cm, височина 50cm"
+ },
+ "3560232679438": {
+  "pnk": "DR84H73BM",
+  "note": "Черна срещу кафява, провери модела",
+  "title": "Конзола, 5five Simply Smart, Алуминий, МДФ, Метална рамка, Имитация на естествено дърво, Тънка конструкция, За коридор, Хол, Офис, Елегантен характер, Издръжливо решение, 30 x 80 x 80 см, Кафяв"
+ },
+ "3560232690754": {
+  "pnk": "DH7B502BM",
+  "note": "Giuseppe, 49 × 39 см",
+  "title": "Окачена етажерка, Atmosphera, Giuseppe, Стабилна конструкция с минималистичен и модерен дизайн, Лесна система за закрепване към стена, Идеална за излагане на книги, растения или декорации, Размери 49x39 см, Черна"
+ },
+ "3560233822956": {
+  "pnk": "D6P7WJ3BM",
+  "note": "Трева в саксия, 100 см",
+  "title": "Изкуствена трева в саксия 100 см, Atmosphera, зелена, размери на саксията 18x18x14.5 см"
+ },
+ "3560237550015": {
+  "pnk": "DYCFJCMBM",
+  "note": "Green Harmony, закръглен диаметър",
+  "title": "Четка за тоалетна Green Harmony, Ceramic, Green, 10x41 см"
+ },
+ "3560237556192": {
+  "pnk": "DWRY6X3BM",
+  "note": "Конзолна маса срещу скрин",
+  "title": "Скрин, Atmosphera, Практична употреба, Модерен индустриален стил, Две просторни чекмеджета, Черен цвят, Здрава конструкция, Идеален за коридор или спалня"
+ },
+ "3560238509692": {
+  "pnk": "DPZ2BZMBM",
+  "note": "Бежова, 180 см, провери формата",
+  "title": "Покривка за маса, Atmosphera, Кръгла, 180см, Бежова"
+ }
+};
 function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  const [filter,choose]=useState(''),[search,query]=useState('');
  const [data,set]=useState<CatalogData|null>(null);
@@ -56,7 +199,7 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  if(!data||data.phase==="running")return <p>Проверка на Shopify · {data?.scanned||0} проверени варианта</p>;
  if(data.phase!=="done")return <p>Проверката е прекъсната. Няма подадени данни от нея.</p>;
  const pending=data.rows.filter(x=>x.match==="new"&&x.check==="ok");
- const visible=data.rows.filter(x=>(filter.startsWith("schema:")?x.check==="schema"&&x.emag===filter.slice(7):filter.startsWith("match:")?data.lookup==="verified"&&x.match===filter.slice(6):filter==="variants"?!!x.option&&x.check==="ok":!filter||(x.check||"missing")===filter)&&[x.ean,x.title,x.option,x.category,x.emag,categoryLabels[x.emag||""]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+ const visible=data.rows.filter(x=>(filter.startsWith("schema:")?x.check==="schema"&&x.emag===filter.slice(7):filter.startsWith("match:")?data.lookup==="verified"&&x.match===filter.slice(6):filter==="variants"?!!x.option&&x.check==="ok":!filter||(x.check||"missing")===filter)&&[x.ean,reviewed[x.ean]?.pnk,x.title,x.option,x.category,x.emag,categoryLabels[x.emag||""]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
  const reasons:Record<string,string>={schema:"Липсва схема eMAG",attributes:"Непълни характеристики",ok:"Проверен",missing:"За категоризация",option:"Опция",photo:"Снимка за варианта",changed:"Променен в Shopify",identity:"Идентификатор",commercial:"Цена или наличност",content:"Снимки или описание",dimensions:"Размери",capacity:"Капацитет",assortment:"Асортимент",product:"Статус на продукта",part:"Формат на кода",sku:"Липсва SKU",category:"Марка или категория",longTitle:"Дълго име"};
  const missingSchemas=new Map<string,number>();
  for(const x of data.rows)if(x.check==="schema"&&x.emag)missingSchemas.set(x.emag,(missingSchemas.get(x.emag)||0)+1);
@@ -76,7 +219,7 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  <select aria-label="Резултат от проверката" value={filter} onChange={e=>choose(e.target.value)}><option value="">Всички</option>{filter.startsWith("schema:")&&<option value={filter}>Липсва схема · {categoryLabels[filter.slice(7)]}</option>}{data.lookup==="verified"&&<><option value="match:new">Нови продукти</option><option value="match:attach">Съществуващи без оферта</option><option value="match:hold">За ръчна проверка в eMAG</option></>}<option value="variants">Проверени варианти ({data.rows.filter(x=>x.option&&x.check==="ok").length})</option>{keys.map(k=><option key={k} value={k}>{reasons[k]||k} ({data.rows.filter(x=>(x.check||"missing")===k).length})</option>)}</select>
  <button className="btn" disabled={!visible.length} onClick={()=>exportDetails(visible.map(x=>({...x,category:x.emag||"",error:x.check})))}>Характеристики на показаните · JSON</button>
  <span>{visible.length} от {data.rows.length} · {new Set(data.rows.map(x=>x.emag).filter(Boolean)).size} категории с продукти</span></div>
- <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Shopify</th><th>Категория eMAG</th><th>Hub</th><th>Каталог eMAG</th></tr></thead><tbody>{visible.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}{x.option&&<strong> · {x.option}</strong>}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{x.emag?x.emag+" · "+categoryLabels[x.emag]:"—"}</td><td><Fields spec={x.details}/>{reasons[x.check||"missing"]||x.check}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?"Проверка":x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
+ <div style={{maxHeight:420,overflow:"auto"}}><table><thead><tr><th>EAN</th><th>Продукт</th><th>Бр.</th><th>Shopify</th><th>Категория eMAG</th><th>Hub</th><th>Каталог eMAG</th></tr></thead><tbody>{visible.map(x=><tr key={x.ean}><td>{x.ean}</td><td>{x.title}{x.option&&<strong> · {x.option}</strong>}</td><td>{x.qty}</td><td>{x.category.split(" > ").pop()}</td><td>{x.emag?x.emag+" · "+categoryLabels[x.emag]:"—"}</td><td><Fields spec={x.details}/>{reasons[x.check||"missing"]||x.check}</td><td>{x.match==="attach"?"Оферта "+x.pnk:x.match==="hold"?(reviewed[x.ean]?<details><summary>Проверка · {reviewed[x.ean].pnk}</summary>{reviewed[x.ean].title}<p>{reviewed[x.ean].note}</p></details>:"Проверка"):x.match==="new"?(x.supported?"Нов":"Без връзка с категория"):"За сверка"}</td></tr>)}</tbody></table></div></details>
 }
 function FeedReport(){
  const [lines,set]=useState<string[]>([]),[busy,toggle]=useState(false);
