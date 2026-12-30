@@ -25,6 +25,27 @@ const materials="Стъкло Метал Дърво Бамбук MDF Керам�
 // Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
 // Never use a similar model or a shared product title as an identity key.
 const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+ "3560238470381":{"sku":"100187","category":"1521","url":"https://www.5five.com/fr/p/dessertes-2-niveaux-blanc-1231.html","fields":{"5401":"Бял","6372":"MDF"}},
+ "3560238334065":{"sku":"157099","category":"3761","url":"https://www.atmosphera.com/en/p/screen--dream--41476.html","fields":{"8902":"Бамбук"}},
+ "3560234681101":{"sku":"171144","category":"1544","url":"https://www.hesperide.com/en/p/set-of-2-garden-armchairs-oriengo-anthracite---graphite-84734.html","fields":{"6780":"56 cm","6862":"62 cm","7037":"Алуминий"}},
+ "3560237546506":{"sku":"173678","category":"1523","url":"https://www.5five.com/fr/p/meuble-tv-effet-chene-naturel-noir-521.html","fields":{"6372":"ПДЧ"}},
+ "3560238601075":{"sku":"190144","category":"1521","url":"https://www.5five.com/fr/p/desserte-l-40-cm-marron-4783.html","fields":{"5401":"Кафяв","6372":"Дърво"}},
+ "3560231103088":{"sku":"190191","category":"1521","url":"https://www.5five.com/fr/p/desserte-l-34-5-cm-blanc-4806.html","fields":{"5401":"Бял","6372":"MDF"}},
+ "3560232859762":{"sku":"204611","category":"146","url":"https://www.5five.com/fr/p/2-poeles-aluminium-24-28-cm-4232.html","fields":{"8387":"Всичко"}},
+ "3560233562210":{"sku":"205969","category":"366","url":"https://www.atmosphera.com/fr/p/applique-murale-plafonnier--adelia---97910.html","fields":{"7551":"Стомана"}},
+ "3560233513335":{"sku":"206013","category":"3761","url":"https://www.atmosphera.com/fr/p/paravent--kalel--92226.html","fields":{"8902":"Плат"}},
+ "3560238616963":{"sku":"206070","category":"1523","url":"https://www.atmosphera.com/es/p/mueble-de-tv-4-puertas-2-estantes--wany--98940.html","fields":{"5401":"Кафяв"}},
+ "3560231008956":{"sku":"210534","category":"1544","url":"https://www.hesperide.com/en/p/set-of-4-folding-garden-chairs-essentia-hazelnut---coffee-98093.html","fields":{"6780":"45 cm","6862":"57 cm","7037":"Метал"}},
+ "3560231046842":{"sku":"212817","category":"1521","url":"https://www.5five.com/fr/p/desserte-76x39-5x85-cm-blanc-5507.html","fields":{"6372":"ПДЧ"}},
+ "3560233007988":{"sku":"189991B","category":"1521","url":"https://www.5five.com/fr/p/resserre-extensible-4-niveaux-blanc-3997.html","fields":{"6372":"Пластмаса"}},
+ "3560233007865":{"sku":"189990A","category":"1521","url":"https://www.5five.com/fr/p/resserre-avec-paniers-4-niveaux-noir-4000.html","fields":{"6372":"Пластмаса"}},
+ "3560233007902":{"sku":"189990B","category":"1521","url":"https://www.5five.com/fr/p/resserre-avec-paniers-4-niveaux-blanc-3999.html","fields":{"6372":"Пластмаса"}},
+ "3560231162535":{"sku":"210395B","category":"366","url":"https://www.atmosphera.com/fr/p/applique--lotta--107070.html","fields":{"5704":"Аплик","7551":"Керамика"}},
+ "3560231227326":{"sku":"213123B","category":"3761","url":"https://www.atmosphera.com/fr/p/paravent--colva--114399.html","fields":{"8902":"Дърво"}},
+ "3560232573415":{"sku":"174246B","category":"1196","url":"https://www.atmosphera.com/fr/p/tipi-enfant--wapi--61519.html","fields":{"6779":"160 cm","6780":"120 cm","6862":"120 cm"}},
+ "3560231139902":{"sku":"171144F","category":"1544","url":"https://www.hesperide.com/it/p/set-di-2-poltrone-da-giardino-oriengo-macchiato---caffe-98894.html","fields":{"6780":"56 cm","6862":"62 cm","7037":"Алуминий"}},
+ "3560231010577":{"sku":"159884S","category":"1544","url":"https://www.hesperide.com/en/p/stackable-garden-sun-lounger-bonao-linen---mahogany-brown-97951.html","fields":{"6780":"64 cm","7037":"Алуминий"}},
+ "3560231121945":{"sku":"210882A","category":"1545","url":"https://www.hesperide.com/en/p/round-garden-side-table-alturio-black-97695.html","fields":{"6780":"35 cm","6862":"35 cm"}},
  "3560233514639":{"sku":"209021","category":"4309","url":"https://www.atmosphera.com/fr/p/drap-housse--priscia--92099.html","fields":{"6372":"Полиестер","7802":"140 x 190"}},
  "3560238645031":{"sku":"212416","category":"1585","url":"https://www.atmosphera.com/fr/p/edredon--arka--98625.html","fields":{"6372":"Полиестер"}},
  "3560231046866":{"sku":"212818","category":"1521","url":"https://www.5five.com/fr/p/buffet-de-cuisine-rectangulaire-4-portes-etageres-5508.html","fields":{"5216":"1 x Шкаф","5704":"Бюфет","6372":"ПДЧ"}},
@@ -306,6 +327,77 @@ export function attributes(category:string,p:Product,description:string,schemas:
    if(m){add("Дължина",m[1]+" cm");add("Височина",m[2]+" cm")}
   }
  }
+ // Keep each inference specific to the BG category and its own field.
+ if(category==="1196"&&/^детска палатка /u.test(head)){
+  if(!facts.has("тип продукт"))add("Тип продукт","Палатка");
+  const wapi=head.match(/^детска палатка atmosphera wapi, (\d+)\s*[xх×]\s*(\d+)\s*[xх×]\s*(\d+) (?:см|cm)$/u);
+  if(wapi&&wapi[1]===wapi[2]&&body.includes("формата на типи")){
+   add("Дължина",wapi[1]+" cm");add("Ширина",wapi[2]+" cm");add("Височина",wapi[3]+" cm");
+  }
+ }
+ if(category==="4309"&&/^еластичен чаршаф /u.test(head)){
+  if(!facts.has("тип")&&!/без ластик/u.test(all))add("Тип","С ластик");
+  put("Размери чаршаф (см)","размери (см)");
+  if(/памучна тъкан/u.test(body)&&!/полиестер|микрофибър/u.test(body))add("Материал","Памук");
+ }
+ if(category==="1585"&&/^детско одеяло с качулка /u.test(head)&&/материя\s*[–-]\s*полиестерен полар|материал:\s*100%\s*полиестер/u.test(body))add("Материал","Полиестер");
+ if(category==="146"){
+  if(/^тиган за палачинки /u.test(head))add("Тип тиган","За палачинки");
+  if(/^грил тиган /u.test(head))add("Тип тиган","Грил");
+  if(!facts.has("източник на топлина")&&!/не е подходящ за индукц|без индукц|сверят от етикета/u.test(body)&&
+     /(?:подходящ за газови, електрически, халогенни, стъклокерамични и индукционни котлони|съвместим с:\s*газ, електрически, халогенен, стъклокерамичен и индукционен котлон)/u.test(body))add("Източник на топлина","Всичко");
+ }
+ if(category==="3637"&&/^гевгир /u.test(head)&&/удобни дръжки за сигурно захващане/u.test(body))add("Тип","С дръжка");
+ if(category==="2086"){
+  if(/^телескопична пръчка за завеса за душ /u.test(head))add("Тип продукт","Корниз за завеса");
+  if(/^декоративна стълба /u.test(head)&&/за окачване на дрехи, кърпи/u.test(body))add("Тип продукт","Поставка за кърпи");
+ }
+ if(category==="1567"){
+  if(/^детски стенен панел /u.test(head))add("Тип продукт","Пана");
+  if(/^метална стенна декорация /u.test(head))add("Тип продукт","Декорация за стена");
+  if(/^декоративна арка /u.test(head)&&body.includes("орнамент"))add("Тип продукт","Декоративни предмети");
+ }
+ if(category==="1572"&&/^ароматни потпури /u.test(head)&&body.includes("изсушени растения и цветя"))add("Тип","Сухи цветя");
+ if(category==="1523"){
+  if(/^тв шкаф /u.test(head)&&!/(комплект|сет |брой шкафове)/u.test(head))add("Съдържание на комплекта","1 x ТВ шкаф");
+  if(/^шкаф-библиотека /u.test(head)&&body.includes("библиотека")){
+   add("Тип продукт","Библиотека");add("Съдържание на комплекта","1 x Шкаф библиотека");
+  }
+ }
+ if(category==="3761"&&/^преграда /u.test(head)&&body.includes("параван"))add("Тип продукт","Параван");
+ if(category==="3760"){
+  if(/^възглавница за стол /u.test(head))add("Предназначен за","Стол");
+  if(/^основа за кресло /u.test(head)&&body.includes("метална рамка за кресло")){
+   add("Тип продукт","Основа");add("Материал","Метал");
+  }
+ }
+ if(category==="1543"&&/^прав накланящ се чадър /u.test(head))add("Тип продукт","Чадър");
+ if(category==="1544"){
+  if(/^градински (?:сгъваем )?стол /u.test(head))add("Тип продукт","Стол");
+  if(/^сгъваем шезлонг /u.test(head))add("Тип продукт","Шезлонг");
+ }
+ if(category==="3688"&&/^разтегателен фотьойл /u.test(head))add("Тип","Разширяем");
+ if(category==="2997"){
+  if(/^стол за трапезария |^трапезен стол /u.test(head)&&/тапицирана седалка:\s*да|мека тапицерия от кордурой/u.test(body)&&!facts.has("тип"))add("Тип","Тапициран");
+  if(/^бар стол /u.test(head)){
+   if(body.includes("изцяло изработен от метал"))add("Материал корпус","Метал");
+   if(body.includes("структура от полипропилен (pp)"))add("Материал корпус","Полипропилен");
+  }
+ }
+ if(category==="1549"&&/картина с рамка /u.test(all)&&!/без рамка/u.test(all))add("Тип рамка","С рамка");
+ if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за интериорна употреба|рафт с книги или работно бюро/u.test(body))add("Употреба","Интериор");
+ if(category==="3417"&&/^мултифункционална детска нощна лампа /u.test(head))add("Тип продукт","Нощна лампа");
+ if(category==="366"&&/^led стенна лампа /u.test(head)){
+  add("Тип продукт","Аплик");
+  if(body.includes("материал: abs, включително вариант с дървесен ефект"))add("Материал тяло","ABS");
+ }
+ if(category==="3510"&&/^висяща led лампа /u.test(head)){
+  add("Тип продукт","Пендел");
+  if(body.includes("алуминиев корпус"))add("Материал тяло","Алуминий");
+ }
+ if(category==="343"&&collect("монтаж").some(v=>norm(v).startsWith("за окачване на стена")))add("Тип рамка","За стена");
+ if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
+ if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
  const verified=record&&record.sku===p.sku&&record.category===category?record:undefined;
 
@@ -379,7 +471,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
     const l=key.match(/^(\d+(?:[.,]\d+)?)\s*(?:л|l|литра)$/u);
     if(l)return Number(l[1].replace(",","."))+" l";
    }
-   if(category==="1622"&&id===6952&&/^\d+\s*мл$/u.test(key))return key.replace(/\s*мл$/u," ml");
+   if(category==="1622"&&id===6952&&/^\d+\s*мл$/u.test(key))return key.replace(/\s*мл$/u,values.some(v=>norm(v)===key)?" мл":" ml");
    if(category==="343"&&id===5401&&key==="черна")return "черен";
    if(category==="1566"&&id===5401&&key==="сиво-кафяв (тауп)")return "сиво-кафяв";
    if(category==="3426"&&id===10714&&key==="мобилна етажерка на колела"&&candidates.has("колички"))return "колички";
@@ -389,6 +481,12 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(key==="хромирана стомана"&&!values.some(v=>norm(v)===key))return "стомана";
     if(key==="стомана (метал)"||key==="метал"&&["стомана","стомана (метал)"].some(v=>candidates.has(v)))return "стомана";
    }
+   if(category==="2557"&&id===6372&&key==="метал"&&candidates.has("стомана"))return "стомана";
+   if(category==="4309"&&id===6372&&key==="перкал за отлична въздухопроводимост и естествено усещане."&&candidates.has("памук"))return "памук";
+   if(category==="1585"&&id===6372&&key==="100% полиестер")return "полиестер";
+   if(category==="3627"&&id===6372&&key==="керамика, включително теракотена керамика")return "керамика";
+   if(["2086","3637"].includes(category)&&id===6372&&/^неръждаема стомана(?: 201)?$/u.test(key)&&!values.some(v=>norm(v)===key))return "инокс";
+   if(category==="2503"&&id===6952&&/^\d+l$/u.test(key))return key.slice(0,-1)+" l";
    if([6372,7037,7094,7551].includes(id)){
     if(/^(?:mdf|мдф)(?:[ _-]?e1)?$/u.test(key))return "mdf";
     if(/^(?:полипропилен \(pp\)|pp \(полипропилен\))$/u.test(key))return "полипропилен";
