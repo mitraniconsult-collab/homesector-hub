@@ -5,7 +5,7 @@ import {listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type A
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={lastImport?:number;created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
-export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false){
+export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
@@ -61,7 +61,8 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
    try{listings(known,data.rows,[b])}catch(e){return {ean,details,error:e instanceof Error?e.message:"invalid"}}
-   if(!pending&&!details.ready)return {ean,details,error:details.source==="Липсва схема"?"schema":"attributes"};
+   if(!pending&&details.source==="Без достъп")return {ean,details,error:"access"};
+   if(!pending&&!draftOnly&&!details.ready)return {ean,details,error:details.source==="Липсва схема"?"schema":"attributes"};
    return {ean,b,capacity,details};
   }catch(e){return {ean,error:e instanceof Error?e.message:"invalid"}}
  });
@@ -86,6 +87,11 @@ export async function discover(){
  // Exact EAN results confirmed in eMAG.bg on 2026-12-30. Do not recreate on a transient lookup miss.
  const existing=new Set(["3560233841230","3560232864193","3560237549996","3560237583273","3560239402312","3560231051976","3560232708466","3560232782428","3560233808875","3560234489660","3560238658659","3560239460695","3560239460770","3560232601927","3560237546131","3560231557874","3560233526007","3560234469334","3560238322093","3560231042615","3560231558598","3560233568908","3560232679438","3560232690754","3560233822956","3560237550015","3560237556192","3560238509692"]);
  const rows=s.rows.map(x=>x.match==="new"&&existing.has(x.ean)?{...x,match:"hold" as const}:x).filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
+ // Hold both sides of any collision, so one bad pair cannot abort the full draft XML.
+ const keys=(x:Candidate)=>[x.sku?.trim().toUpperCase()?"sku:"+x.sku.trim().toUpperCase():"",/^\d{9,19}$/.test(x.variant)?"id:"+listingId(x.variant):""].filter(Boolean);
+ const seen=new Set<string>(),repeated=new Set<string>();
+ for(const x of rows)for(const k of keys(x)){if(seen.has(k))repeated.add(k);seen.add(k)}
+ for(const x of rows)if(x.match==="new"&&keys(x).some(k=>repeated.has(k)))x.match="hold";
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
 export function supported(x:Candidate){return !!classify(x,x.brand)}
