@@ -29,3 +29,12 @@ assert.equal(bg("Бял:","Материал: Дърво").ready,false);
 assert.equal(bg("Бял","Материал: Дърво","Цвят на рамката:").ready,false);
 assert.equal(bg("Бял").ready,false);
 console.log("19 passed")
+const fromTitle=(category,id,title,values,description="")=>attributes(category,{title},description,{[category]:{allowed:true,fields:[{id,name:"Тест",values}]}}).ready;
+for(const [cat,id,title,value] of [["1569",3157,"Свещ без аромат Olia","Без аромат"],["2086",5704,"Диспенсър за сапун Solis","Дозатор за сапун"],["1567",5704,"Декоративна фигура Linda","Фигурка"],["1611",7266,"Купа за салата Pia","Салата"],["2555",6160,"Кутия за съхранение 5five","Кутия"],["1572",10714,"Ароматни потпури Kili","Потпури"]]){
+assert.equal(fromTitle(cat,id,title,[value]),true)
+assert.equal(fromTitle(cat,id,title,["друго"]),false)
+assert.equal(fromTitle(cat,id,title,[value],"Тест: друго"),false)
+}
+assert.equal(fromTitle("1569",3157,"Свещ без аромат Olia",["Без аромат","Без мирис"]),false)
+assert.equal(fromTitle("1569",3157,"Свещ без аромат Olia",["Без аромат"],"Аромат: ванилия"),false)
+console.log("20 additional checks passed")
