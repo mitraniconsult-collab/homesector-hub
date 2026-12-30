@@ -28,7 +28,12 @@ async function available(product:string,sku:string):Promise<boolean|null>{
 export async function GET(){
   const pages=week.map(async p=>{
     const [media,stock]=await Promise.all([read(p.url,p.sku),available(p.product,p.sku)]);
-    return {...media,sku:p.sku,available:stock};
+    if(p.sku==="200484" && !media.photos.length){
+      const alternate="https://www.atmosphera.com/es/p/caja-de-joyas-para-ninos--lana--85233.html";
+      const other=await read(alternate,p.sku);
+      if(other.match && other.photos.length)return {...other,source:alternate,sku:p.sku,available:stock};
+    }
+    return {...media,source:p.url,sku:p.sku,available:stock};
   });
   const videos=videoPages.map(async url=>({url,videos:(await read(url)).videos}));
   const [results,clips]=await Promise.all([Promise.all(pages),Promise.all(videos)]);
