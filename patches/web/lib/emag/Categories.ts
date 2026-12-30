@@ -235,6 +235,10 @@ const rules:[string,string[],RegExp][]=[
 export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
+ // Bin odour-control refills require category review before publication.
+ if(leaf==="Waste Containment Accessories"&&v.ean==="3560233794765"&&v.sku==="164656"&&t==="Въглеродни филтри за кош 5five Safir, Комплект 4 броя, Против миризми")return "1572";
+ if(leaf==="Waste Containment Accessories"&&v.ean==="3560231336684"&&v.sku==="221542"&&t==="Комплект 2 броя лимонени филтри с активен въглен за кош 5five, 8 x 12 cm, Черен")return "1572";
+ if(leaf==="Backless Benches"&&v.ean==="3560232745560"&&v.sku==="202230"&&t==="Пейка atmosphera Woody, Поплар, 70x27 см")return "4324";
  if(leaf==="Baby Gift Sets"&&v.ean==="3560238611241"&&v.sku==="195841B"&&t==="Подаръчни комплекти atmosphera")return "857";
  const dryer=vendor==="5five"&&t.startsWith("Сушилник за дрехи ");
  const mirror=vendor==="atmosphera"&&t.startsWith("Огледало atmosphera ");
