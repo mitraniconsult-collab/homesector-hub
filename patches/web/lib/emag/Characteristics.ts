@@ -25,6 +25,33 @@ const materials="Стъкло Метал Дърво Бамбук MDF Керам�
 // Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
 // Never use a similar model or a shared product title as an identity key.
 const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+ "3560231528409":{"sku":"174277","category":"1566","url":"https://www.atmosphera.com/en/p/children-s-cushion--bear--41052.html","fields":{"5401":"Кафяв","5704":"Декоративна възглавница","6372":"Полиестер"}},
+ "3560237548487":{"sku":"178930","category":"3513","url":"https://www.atmosphera.com/fr/p/lampadaire-arc--cuba--13007.html","fields":{"7551":"Дърво","7961":"E27"}},
+ "3560237587998":{"sku":"179077","category":"1533","url":"https://www.atmosphera.com/es/p/aparador-de-1-puerta--danik--24884.html","fields":{"6372":"MDF","6780":"94 cm","6862":"40 cm"}},
+ "3560232579578":{"sku":"190694","category":"3510","url":"https://www.atmosphera.com/en/p/pendant-light--sea-view--63356.html","fields":{"7551":"Стомана"}},
+ "3560232687396":{"sku":"197712","category":"1538","url":"https://www.atmosphera.com/fr/p/table-basse--cabras--84083.html","fields":{"7037":"Дърво"}},
+ "3560232745560":{"sku":"202230","category":"4324","url":"https://www.atmosphera.com/en/p/wooden-bench-85847.html","fields":{"6372":"Дърво","6779":"31 cm","6862":"70 cm"}},
+ "3560232863677":{"sku":"204221","category":"3499","url":"https://www.atmosphera.com/it/p/fascio-di-grano--james--90766.html","fields":{"5464":"Интериор"}},
+ "3560233534453":{"sku":"207334","category":"2997","url":"https://www.atmosphera.com/it/p/sedia-da-pranzo--visoca--95277.html","fields":{"6160":"Тапициран","6876":"57 cm","7094":"Стомана"}},
+ "3560231318147":{"sku":"221529","category":"1658","url":"https://www.5five.com/fr/p/etendoir-a-linge-pont-33-m-d-etendage-noir-6192.html","fields":{"7219":"Самостоящ","8051":"33 м"}},
+ "3560232978531":{"sku":"204510B","category":"4311","url":"https://www.atmosphera.com/fr/p/housse-de-coussin--jeni--chenille-87810.html","fields":{"5401":"Каки","7130":"1"}},
+ "3560231124700":{"sku":"215343A","category":"4311","url":"https://www.atmosphera.com/fr/p/housse-de-coussin-d-exterieur--tileo--106933.html","fields":{"5401":"Тъмнозелен","7130":"1"}},
+ "3560238658543":{"sku":"103850N2","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin-dehoussable-coton-9256.html","fields":{"6372":"Памук"}},
+ "3560238658123":{"sku":"164043R","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin-losanges-flanelle-9775.html","fields":{"6372":"Полиестер"}},
+ "3560232593611":{"sku":"194619D","category":"2997","url":"https://www.atmosphera.com/en/p/bar-stool--otac--63375.html","fields":{"6876":"47 cm"}},
+ "3560231105488":{"sku":"207390C","category":"2997","url":"https://www.atmosphera.com/fr/p/lot-de-2-tabourets-de-bar--ilsa--97897.html","fields":{"6876":"41.5 cm","7094":"Полипропилен"}},
+ "3560231352615":{"sku":"197799E","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--jaya--114287.html","fields":{"7037":"Стомана"}},
+ "3560238705162":{"sku":"166596C","category":"3688","url":"https://www.atmosphera.com/en/p/armchair--solaro--43369.html","fields":{"6862":"74 cm"}},
+ "3560232982798":{"sku":"166596H","category":"3688","url":"https://www.atmosphera.com/fr/p/fauteuil--solaro--87775.html","fields":{"6862":"74 cm"}},
+ "3560231149086":{"sku":"214214A","category":"3688","url":"https://www.atmosphera.com/de/p/sessel--aera--111425.html","fields":{"6862":"57 cm"}},
+ "3560232982873":{"sku":"179150C","category":"3688","url":"https://www.atmosphera.com/en/p/armchair--chiara--90112.html","fields":{"6862":"62.5 cm"}},
+ "3560232719721":{"sku":"197625B","category":"3493","url":"https://www.atmosphera.com/fr/p/miroir--selena--64555.html","fields":{"6160":"С рамка","7219":"За стена","8163":"Стъкло"}},
+ "3560232969980":{"sku":"197857A","category":"1533","url":"https://www.atmosphera.com/es/p/comoda--mohea--88647.html","fields":{"6779":"113 cm","6780":"45 cm","6862":"39 cm"}},
+ "3560237556185":{"sku":"114516B","category":"3023","url":"https://www.atmosphera.com/en/p/bedside-table--chrysa--40239.html","fields":{"6372":"MDF"}},
+ "3560234538061":{"sku":"156911A","category":"4324","url":"https://www.atmosphera.com/fr/p/pouf-pliant-double--tess--5243.html","fields":{"6372":"MDF","6779":"38 cm","6862":"76 cm"}},
+ "3560231081270":{"sku":"207345A","category":"3688","url":"https://www.atmosphera.com/en/p/sleeper-chair--elois--100159.html","fields":{"6862":"85 cm"}},
+ "3560231109707":{"sku":"206059A","category":"1538","url":"https://www.atmosphera.com/fr/p/table-basse--hecate--97793.html","fields":{"6780":"60 cm","7037":"Стомана"}},
+ "3560231002688":{"sku":"210898F","category":"4324","url":"https://www.hesperide.com/en/p/round-garden-pouf-obbae-graphite-97834.html","fields":{"6372":"Метал","6779":"38 cm"}},
  "3560238695883":{"sku":"158805","category":"3241","url":"https://www.atmosphera.com/fr/p/coffre-a-jouets-et-bibliotheque-enfant-12403.html","fields":{"5401":"Бял"}},
  "3560231624828":{"sku":"188252","category":"3241","url":"https://www.atmosphera.com/it/p/poltrona-per-bambini--leo--78761.html","fields":{"5401":"Бежов"}},
  "3560231651213":{"sku":"189602","category":"3613","url":"https://www.5five.com/fr/p/egouttoir-extensible-12-assiettes-gris-2591.html","fields":{"6372":"Инокс"}},
@@ -343,6 +370,12 @@ export function attributes(category:string,p:Product,description:string,schemas:
    if(m){add("Дължина",m[1]+" cm");add("Височина",m[2]+" cm")}
   }
  }
+ if(category==="1566"&&head.startsWith("детска възглавница ")&&body.includes("детска декоративна възглавница"))add("Тип продукт","Декоративна възглавница");
+ if(category==="2837"&&head.startsWith("огледало за баня ")){
+  const width=body.match(/размери: ширина (\d+(?:[.,]\d+)?) × дълбочина [\d,.]+ × височина [\d,.]+ (?:см|cm)(?:\.|$)/u);
+  if(width)add("Ширина",width[1]+" cm");
+ }
+ if(category==="2585"&&/^разтегателна поставка за обувки /u.test(head)&&body.includes("чифта обувки"))add("Тип продукт","Органайзер за обувки");
  // Use the pack description to distinguish place settings from the total piece count.
  if(category==="1617"&&/^сервиз за хранене /u.test(head)){
   if(/,\s*порцелан$/u.test(head)&&body.includes("порцелан"))add("Материал","Порцелан");
@@ -480,6 +513,13 @@ export function attributes(category:string,p:Product,description:string,schemas:
     "Стомана":["метал"],
    };
    for(const v of equivalents[official]||[])candidates.delete(v);
+   if(verified?.sku==="202230"&&id===6372)candidates.delete("топола.");
+   // Tess has a velvet cover over an MDF frame. Preserve both facts for review.
+   if(verified?.sku==="156911A"&&id===6372){
+    const description="mdf и висококачествен текстилен облицовъчен материал за мека и приятна на допир повърхност.";
+    if(candidates.delete(description))candidates.delete("кадифе");
+   }
+   if(verified?.sku==="114516B"&&id===6372)candidates.delete("mdf, бор, пауловния");
    if(verified?.sku==="193931")candidates.delete("дърво");
    if(verified?.sku==="212416"&&id===6372){candidates.delete("жакард");candidates.delete("полиестер, oeko-tex® сертифициран")}
    candidates.add(norm(official));
