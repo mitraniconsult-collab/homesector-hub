@@ -1,6 +1,11 @@
 // eMAG.bg merchant taxonomy verified in Product categories on 23 December 2026.
 // Require BOTH Shopify's taxonomy leaf and a Bulgarian product description in the title.
 export const categoryLabels:Record<string,string>={
+ "3080":"Букети цветя",
+ "1633":"Кухненска хартия и салфетки",
+ "1586":"Възглавници",
+ "3445":"Почистващи препарати за мебели",
+ "3196":"Тебешир и ученически дъски",
  // eMAG BG access list checked 30 December 2026.
  "2865":"Ламперии и аксесоари",
  "4325":"Калъфи за столове и дивани",
@@ -82,6 +87,27 @@ export const categoryLabels:Record<string,string>={
  "4324": "Табуретки"
 };
 const rules:[string,string[],RegExp][]=[
+ ["3426",["Utility Hooks"],/^Самозалепваща се кука 5five Stiky\+ с 2 рамена(?:,|$)/iu],
+ ["3080",["Artificial Flowering Plants"],/^Сух пампас atmosphera Natural Pampa(?:,|$)/iu],
+ ["3760",["Outdoor Furniture Covers"],/^Защитно покривало Hesperide Hambo за правоъгълна маса(?:,|$)/iu],
+ ["3426",["Paper Towel Holders"],/^Метална стойка за кухненска хартия +Comfortime(?:,|$)/iu],
+ ["1633",["Cloth Napkins"],/^Сет салфетки atmosphera Paty(?:,|$)/iu],
+ ["1586",["Throw Pillows"],/^Пълнеж за декоративна възглавница atmosphera(?:,|$)/iu],
+ ["3445",["Outdoor Furniture Care & Maintenance"],/^Спрей за почистване на дървени градински мебели Hesperide(?:,|$)/iu],
+ ["1566",["Throw Pillows"],/^Матрак за под atmosphera(?:,|$)/iu],
+ ["4324",["Storage & Entryway Benches"],/^Пейка със съхранение atmosphera Ezzio(?:,|$)/iu],
+ ["3196",["Easel & Art Desks"],/^Детска дъска за рисуване atmosphera Bear(?:,|$)/iu],
+ ["4324",["Storage & Entryway Benches"],/^Пейка със съхранение atmosphera Tess(?:,|$)/iu],
+ ["4324",["Storage & Entryway Benches"],/^Пейка със съхранение atmosphera Pouffe *(?:,|$)/iu],
+ ["4324",["Lidded Storage Benches"],/^Пейка със съхранение atmosphera Jaiko(?:,|$)/iu],
+ ["4324",["Storage & Entryway Benches"],/^Пейка със съхранение atmosphera Lilou(?:,|$)/iu],
+ ["4324",["Lidded Storage Benches"],/^Пейка за съхранение atmosphera Enio(?:,|$)/iu],
+ ["1566",["Throw Pillows"],/^Матрак за под atmosphera Ikat +120x60 cm(?:,|$)/iu],
+ ["1566",["Outdoor Furniture Cushions"],/^Външен матрак за мебел atmosphera Yucatan(?:,|$)/iu],
+ ["3426",["Bookends"],/^Поставка за книги atmosphera Orel(?:,|$)/iu],
+ ["1566",["Outdoor Furniture Cushions"],/^Палетен матрак atmosphera Poolside(?:,|$)/iu],
+ ["3426",["Lidded Storage Benches"],/^Пейка за съхранение 5five Tidy Box(?:,|$)/iu],
+ ["1566",["Throw Pillows"],/^Матрак за под atmosphera Otto(?:,|$)/iu],
  ["2865",["Acoustic Panels"],/^Декоративен aкустичен стенен панел Colva(?:,|$)/iu],
  ["4325",["Outdoor Furniture Covers"],/^Защитно покривало Hesperide Hambo за кресло(?:,|$)/iu],
  ["2086",["Towel Racks"],/^Декоративна стълба atmosphera Dream(?:,|$)/iu],
