@@ -63,6 +63,6 @@ export default function Library({seed,clear}:{seed?:Seed;clear:()=>void}) {
     {data?.entries.filter(e=>filter==="all" || e.approved===(filter==="approved")).map(e=>
       <p key={recordKey(e)}><span className="badge">{e.approved?"Одобрено":"За преглед"}</span> {e.brand} · <a target="_blank" rel="noreferrer" href={e.url}>{e.title}</a>{" "}
       {e.media && <a target="_blank" rel="noreferrer" href={e.media}>Медия ↗ </a>}
-      <button disabled={busy || !!entry} className="btn secondary" onClick={()=>open(e,true)}>Преглед</button></p>)}
+      <button disabled={busy || !!entry || !!e.slots?.length} className="btn secondary" onClick={()=>open(e,true)}>{e.slots?.length?"Управление от календара":"Преглед"}</button></p>)}
   </section>;
 }

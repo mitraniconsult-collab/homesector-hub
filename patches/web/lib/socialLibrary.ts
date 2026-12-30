@@ -1,8 +1,9 @@
 import { defaultBrands } from "./socialDefaults";
 
+export type Slot={network:"facebook"|"instagram"; at:string; state:"waiting"|"claimed"|"scheduled"; receipt?:string};
 export type Entry = {
   brand: string; url: string; title: string; draft: string; media: string;
-  rights: boolean; approved: boolean;
+  rights: boolean; approved: boolean; slots?: Slot[];
 };
 
 function https(value: string) {
