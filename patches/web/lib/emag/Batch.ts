@@ -1,7 +1,7 @@
 import {attributes,type Schemas} from "./Characteristics";
 import {read,save} from "@/lib/emag/LiveService";
 import {classify,categoryLabels} from "./Categories";
-import {listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
+import {feedPart,feedVariant,mirrorSpec,listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={lastImport?:number;created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
@@ -19,7 +19,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  if(!r.ok)throw Error("worker");
  const part=await r.json() as {rows:Item[];since:number;count:number};
  if(!part.since||Math.abs(Date.now()-1000*part.since)>60000||part.count!==group.length)throw Error("read");
- data.rows.push(...part.rows);
+ data.rows.push(...part.rows.map(v=>draftOnly||pending?.some(b=>b.version===2&&b.ean===v.ean)?feedVariant(v):v));
  }
  const current=await read<Batch>("listing-queue");
  const reserved=current?.reserved||reviewed;
@@ -43,6 +43,8 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
     const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
     if(!meters||!desc.includes(meters+" м"))throw Error("capacity");
     capacity=meters+" м";
+   }else if(mirror&&mirrorSpec(v)){
+    capacity=mirrorSpec(v)!.to+" см";
    }else if(!mirror&&!pillow){
     if(!desc.trim())throw Error("content");
     if(/асорти|различни видове|микс|различни цветове/i.test(v.title))throw Error("assortment");
@@ -94,7 +96,7 @@ export async function discover(){
  const known=new Set([...registry.offers.map(x=>x.ean),...added.map(x=>x[1]),...(q?.reserved||reviewed).map(x=>x.ean)]);
  // Exact EAN results confirmed in eMAG.bg on 2026-12-30. Do not recreate on a transient lookup miss.
  const existing=new Set(["3560233841230","3560232864193","3560237549996","3560237583273","3560239402312","3560231051976","3560232708466","3560232782428","3560233808875","3560234489660","3560238658659","3560239460695","3560239460770","3560232601927","3560237546131","3560231557874","3560233526007","3560234469334","3560238322093","3560231042615","3560231558598","3560233568908","3560232679438","3560232690754","3560233822956","3560237550015","3560237556192","3560238509692"]);
- const rows=s.rows.map(x=>x.match==="new"&&existing.has(x.ean)?{...x,match:"hold" as const}:x).filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
+ const rows=s.rows.map(x=>({...x,sku:feedPart(x)})).map(x=>x.match==="new"&&existing.has(x.ean)?{...x,match:"hold" as const}:x).filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
  // Hold both sides of any collision, so one bad pair cannot abort the full draft XML.
  const keys=(x:Candidate)=>[x.sku?.trim().toUpperCase()?"sku:"+x.sku.trim().toUpperCase():"",/^\d{9,19}$/.test(x.variant)?"id:"+listingId(x.variant):""].filter(Boolean);
  const seen=new Set<string>(),repeated=new Set<string>();
