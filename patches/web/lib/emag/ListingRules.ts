@@ -116,9 +116,45 @@ export function mirrorSpec(v:Item){
  if(!m||m.id!==v.variant||m.sku!==v.sku||!v.title.includes(m.from+" cm")||!v.description.includes(m.measure+" см")||!v.description.includes(m.from.replace("×"," × ")+" см"))return;
  return m;
 }
+// Merchant approval 2026-12-30: only these 19 new listings, eMAG BG only.
+// Net sale >= cost / 0.70, before commission. Round up in net cents, preserve VAT round-trip.
+const marginVariants:Record<string,string>={
+ "8430852876966": "45180578398475",
+ "8435476282278": "51441671405835",
+ "8435476279780": "51441656234251",
+ "8435476279735": "51441656201483",
+ "8433774747444": "44355240460555",
+ "8435476275270": "51441674682635",
+ "8435476288713": "51441653514507",
+ "3560232712418": "52129827651851",
+ "3560232959660": "53458726158603",
+ "3560232694615": "46554728530187",
+ "3560232995835": "46554728694027",
+ "3560231624828": "46554704281867",
+ "3560232573217": "46618521370891",
+ "3560232659102": "46106843054347",
+ "3560237548876": "52106141073675",
+ "3560237549125": "45916941517067",
+ "3560238695883": "46554703855883",
+ "8433774744702": "44580068425995",
+ "8433774744467": "44579906715915"
+};
+export function hasMarginFloor(ean:string,variant:string){
+ return !!variant&&marginVariants[ean]===variant;
+}
+export function draftGross(v:Item){
+ if(!hasMarginFloor(v.ean,v.variant)||!v.taxable||cents(v.gross)<=0)return v.gross;
+ const cost=Number(v.cost);
+ if(!Number.isFinite(cost)||cost<=0||cost>1000000)return v.gross;
+ const costCents=Math.ceil(cost*100-1e-8);
+ let net=Math.ceil(costCents*10/7);
+ while(Math.round(net*6/5)*7<costCents*12)net++;
+ const gross=Math.round(net*6/5);
+ return gross>cents(v.gross)?(gross/100).toFixed(2):v.gross;
+}
 export function feedVariant(v:Item){
  const sku=feedPart(v),photo=officialPhoto(v);
- return {...v,sku,...(photo?{images:[photo],variantImage:photo}:{})};
+ return {...v,sku,gross:draftGross(v),...(photo?{images:[photo],variantImage:photo}:{})};
 }
 export function variantLabel(v:Item){
  if(v.option==="Default Title")return "";
@@ -141,6 +177,11 @@ export function descriptionFor(v:Item){
  let text=v.description.trim();
  const m=mirrorSpec(v);
  if(m)text=text.replaceAll(m.from.replace("×"," × ")+" см",m.to+" см");
+ if(v.ean==="3560238611241"&&v.sku==="195841B"&&v.option==="Бебешки отпечатъци"){
+  const start=text.indexOf("<h3>Бебешки отпечатъци — Aniel, 195841B</h3>");
+  if(start<0||!text.slice(start).includes("плюшено мече"))throw Error("option");
+  return text.slice(start);
+ }
  if(v.option==="Default Title")return text;
  if(/<details\b/i.test(text)){
   const matches=Array.from(text.matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi))
