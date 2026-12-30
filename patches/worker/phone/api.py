@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import secrets
+import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -15,7 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from .adapters import Shopify, Eleven, verify, variables
 from .engine import Engine
 from .simulation import Simulator, run
-from .task_drafts import DraftStore, TaskDraft, TaskConflict
+from .task_drafts import DraftStore, TaskDraft, TaskConflict, TaskReview
 
 log=logging.getLogger("phone")
 mode=os.getenv("PHONE_MODE","simulation")
@@ -153,6 +154,11 @@ def demo_session(token):
         return token,sessions[token][1]
 
 
+def review_ready():
+    return (not demo and mode == "simulation" and os.getenv("PHONE_TASK_DRAFTS") == "enabled"
+            and os.getenv("PHONE_TASK_REVIEW") == "enabled")
+
+
 def api(e,role,actor,data):
     cmd=data.get("cmd","report")
     oid=str(data.get("id",""))
@@ -162,7 +168,17 @@ def api(e,role,actor,data):
             raise HTTPException(403)
         if cmd in ("settings","cost","reconcile","voice") and role!="admin":
             raise HTTPException(403)
-        if cmd=="stop":
+        if cmd=="task_review":
+            if not review_ready() or e.mode!="simulation":
+                raise HTTPException(404)
+            review=TaskReview.model_validate(data)
+            try:
+                result=DraftStore(base/"task-drafts.db").review(review.id,review.value,actor)
+            except TaskConflict:
+                raise HTTPException(409)
+            if result is None:
+                raise HTTPException(404)
+        elif cmd=="stop":
             e.halt(actor)
         elif cmd=="settings":
             e.configure(value,data["version"],actor)
@@ -179,7 +195,14 @@ def api(e,role,actor,data):
             e.operate(cmd,oid,value,actor)
         else:
             raise HTTPException(400)
-    return dict(e.report(role),selected=oid,voiceReady=role=="admin" and voice_ready(),demo=demo)
+    report=dict(e.report(role),selected=oid,voiceReady=role=="admin" and voice_ready(),demo=demo)
+    if review_ready() and e.mode=="simulation" and role in ("operator","admin"):
+        report["taskReviewReady"]=True
+        try:
+            report["taskDrafts"]=DraftStore(base/"task-drafts.db").list_for_review()
+        except (OSError, sqlite3.Error):
+            report["taskDraftsError"]=True
+    return report
 
 
 def voice_ready():
