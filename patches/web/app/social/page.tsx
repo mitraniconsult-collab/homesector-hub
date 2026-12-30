@@ -6,6 +6,11 @@ import type { CollectorItem } from "@/lib/collector";
 
 type SocialItem = CollectorItem & { draft?: string; publishedId?: string };
 
+function usable(item: SocialItem) {
+  if (item.draft !== undefined || item.publishedId) return true;
+  return !/^(google|chatgpt|access denied|just a moment|404 not found)(?:$|[ :.!])/i.test((item.title || "").trim())
+    && !/^search the world/i.test(item.text || "");
+}
 const active = defaultBrands.filter(b => b.enabled);
 export default function SocialPage() {
   const [seed,setSeed] = useState<SocialItem>();
@@ -14,7 +19,7 @@ export default function SocialPage() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   useEffect(() => {
-    try { const saved = localStorage.getItem("hs-hub-social-items"); if (saved) setItems(JSON.parse(saved)); } catch { /* invalid previous cache */ }
+    try { const saved = localStorage.getItem("hs-hub-social-items"); if (saved) setItems((JSON.parse(saved) as SocialItem[]).filter(usable)); } catch { /* invalid previous cache */ }
   }, []);
   function save(next: SocialItem[]) { setItems(next); localStorage.setItem("hs-hub-social-items", JSON.stringify(next)); }
   function update(id: string, fields: Partial<SocialItem>) { save(items.map(item => item.id === id ? { ...item, ...fields } : item)); }
@@ -24,10 +29,10 @@ export default function SocialPage() {
       const response = await fetch("/api/collector", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brands: active }) });
       const data = await response.json(); if (!response.ok) throw Error(data.error || "Грешка при събиране");
       const existing = new Map(items.map(item => [item.fingerprint, item]));
-      const incoming = (data.items as SocialItem[]).map(item => ({ ...item, ...existing.get(item.fingerprint) }));
+      const incoming = (data.items as SocialItem[]).filter(usable).map(item => ({ ...item, ...existing.get(item.fingerprint) }));
       const seen = new Set(incoming.map(item => item.fingerprint));
       save([...incoming, ...items.filter(item => !seen.has(item.fingerprint))]);
-      setInfo(`Проверени са ${active.length} марки; получени са ${incoming.length} материала. Данните се съхраняват в този браузър.`);
+      setInfo(`Проверени марки — ${active.length}. Материали след филтриране — ${incoming.length}. Данните се съхраняват в този браузър.`);
     } catch (e) { setError(e instanceof Error ? e.message : "Грешка"); } finally { setBusy(""); }
   }
   async function draft(item: SocialItem) {
@@ -54,7 +59,7 @@ export default function SocialPage() {
     {error && <p className="notice" role="alert">{error}</p>}{info && <p className="card" role="status">{info}</p>}
     <div className="grid cards" style={{ marginTop: 18 }}><div className="card"><div className="metricLabel">Брандове</div><div className="metric">{defaultBrands.length}</div></div><div className="card"><div className="metricLabel">Материали</div><div className="metric">{items.length}</div></div><div className="card"><div className="metricLabel">Чернови</div><div className="metric">{items.filter(i => i.draft && !i.publishedId).length}</div></div><div className="card"><div className="metricLabel">Публикувани</div><div className="metric">{items.filter(i => i.publishedId).length}</div></div></div>
     <div className="sectionTitle"><h2>Наблюдавани брандове</h2></div><div className="grid two">{defaultBrands.map(b => <div className="card" key={b.id}><strong>{b.name}</strong><p><a href={b.website} target="_blank" rel="noreferrer">{b.website}</a></p><span className="badge">{b.enabled ? "Проверка на сайта" : "Ръчно добавяне"}</span></div>)}</div>
-    <div className="sectionTitle"><h2>Съдържание и чернови</h2></div><div className="stack">{items.length === 0 ? <div className="card empty">Няма събрано съдържание. Стартирайте проверка.</div> : items.slice(0, 80).map(item => <article className="card" key={item.id}>
+    <div className="sectionTitle"><h2>Съдържание и чернови</h2></div><div className="stack">{items.length === 0 ? <div className="card empty">Няма събрано съдържание. Стартирайте проверка.</div> : items.filter(item=>item.status !== "ignored").slice(0, 80).map(item => <article className="card" key={item.id}>
       <div className="actions"><span className="badge">{item.brandName}</span><span className="badge">{item.publishedId ? "Публикувано" : item.draft ? "Чернова" : "Нов материал"}</span></div>
       <h3>{item.title}</h3><p className="muted">{item.text}</p><p><a href={item.canonicalUrl} target="_blank" rel="noreferrer">Оригинален източник ↗</a></p>
       {item.imageUrl && <p><a href={item.imageUrl} target="_blank" rel="noreferrer">Снимка от източника ↗</a></p>}
