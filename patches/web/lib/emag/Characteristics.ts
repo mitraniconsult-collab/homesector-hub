@@ -57,6 +57,77 @@ export function attributes(category:string,p:Product,description:string,schemas:
  }
  if(category==="1566"&&/^декоративна възглавница /iu.test(p.title))add("Тип продукт","Декоративна възглавница");
  if(category==="1566"&&/^възглавница за под(?:\s|,)/iu.test(p.title))add("Тип продукт","Възглавница за под");
+ // Extract facts from explicit wording. A variant or description conflict remains unresolved.
+ const head=norm(p.title),body=norm(clean),all=head+" "+body;
+ const collect=(...keys:string[])=>keys.flatMap(k=>Array.from(facts.get(k)||[]));
+ const put=(key:string,...keys:string[])=>collect(...keys).forEach(v=>add(key,v));
+ const types:Record<string,[string,RegExp,string][]>={
+ "1569":[["Тип продукт",/^(?:чаени |ароматна )?свещи? /u,"Свещ"]],
+ "2556":[["Тип продукт",/^кош за пране /u,"Кош за дрехи"]],
+ "1567":[["Тип продукт",/^(?:комплект )?декоратив(?:но пано|ен панел) /u,"Пана"]],
+ "1572":[["Тип",/^пълнител за дифузер /u,"Резерви"]],
+ "1177":[["Тип",/^детски дървен пъзел /u,"От дърво"]],
+ "3426":[["Тип",/^(?:разтегателен |плъзгащ се )?органайзер /u,"Органайзер"],["Тип",/^(?:сет |комплект )/u,"Комплект"],["Тип",/^(?:сгъваем кош |кош за съхранение |сгъваема кошница )/u,"Кошница за съхранение"],["Тип",/^малка чанта за съхранение /u,"Чанта за съхранение"],["Тип",/^количка /u,"колички"]],
+ "3241":[["Тип продукт",/^детски стол /u,"Стол"],["Тип продукт",/^детска маса /u,"Маса"]],
+ "1565":[["Тип продукт",/^декоративна ваза /u,"Ваза"]],
+ "1591":[["Тип продукт",/^хавлия за баня /u,"Кърпа за баня"]],
+ "1593":[["Тип продукт",/^постелка за баня /u,"Килимче"]],
+ "343":[["Тип рамка",/^рамка за стена /u,"За стена"]],
+ "1550":[["Тип часовник",/^стенен часовник /u,"Стенен"],["Тип часовник",/^настолен часовник /u,"За маса"]],
+ "3595":[["Тип продукт",/^комплект подложки за чаши/u,"Комплект поставка за чаши"]],
+ "3417":[["Тип продукт",/^детска нощна лампа /u,"Нощна лампа"]],
+ "3514":[["Тип продукт",/^детска настолна лампа /u,"Настолна лампа"]],
+ "2086":[["Тип продукт",/^(?:керамична )?четка за тоалетна /u,"Четка WC"],["Тип продукт",/^(?:ъглова )?(?:етажерка|рафт) за (?:душ|баня) /u,"Етажерка за баня"],["Тип продукт",/^(?:керамична сапунерка|поставка за сапун) /u,"Сапунерка"],["Тип продукт",/^стойка за кърпи /u,"Поставка за кърпи"],["Тип продукт",/^стойка за тоалетна хартия /u,"Поставка за тоалетна хартия"]],
+ "3499":[["Тип",/^изкуствена орхидея /u,"Орхидея"],["Тип",/^изкуствен бонсай /u,"Бонзай"],["Тип",/^изкуствена (?:декоративна )?трева /u,"Трева"],["Тип",/^изкуствено растение /u,"Растения"],["Тип",/^изкуствено цвете /u,"Цвете"],["Тип",/^изкуствено дърво /u,"Дърво"]]
+ };
+ for(const [key,re,val] of types[category]||[])if(re.test(head)&&!(schemas[category]?.fields||[]).some(f=>fieldKey(f.name)===fieldKey(key)&&f.values.some(x=>head.startsWith(norm(x)+" ")&&norm(x)!==norm(val))))add(key,val);
+ if(category==="1569"){
+  if(/^(?:чаени )?свещи? без аромат(?: |,|$)/u.test(head)&&!facts.has("аромат")&&!/ароматизирана|с аромат на/u.test(body))add("Парфюм","Без аромат");
+  if(/^ароматна свещ /u.test(head)&&!facts.has("аромат")&&!/без (?:мирис|аромат|парфюм)/u.test(body))add("Парфюм","Ароматизиран");
+ }
+ if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
+ if(category==="1550"&&/кварцов механизъм|кварцов часовник/u.test(all))add("Механизъм","Кварц");
+ if(category==="1525"){
+  put("Брой рафтове","нива","брой нива");
+  for(const m of head.matchAll(/(?:^| )(\d+) (?:нива|рафта|рафтове)(?: |,|$)/gu))add("Брой рафтове",m[1]);
+  if(/^стенни рафтове /u.test(head))for(const v of collect("брой рафтове в комплекта")){const m=v.match(/^(\d+)(?: |$)/);if(m)add("Брой рафтове",m[1])}
+  if(/^рафт за стена /u.test(head)&&!/(?:нива|отделения|комплект|рафта|етажи)/u.test(all))add("Брой рафтове","1");
+ }
+ if(["1566","1584","1585","1692","1591","1593","4311","4309"].includes(category)){
+  for(const s of collect("състав","материя и пълнеж","материя","материал на калъфката")){
+   const m=norm(s).match(/^(?:калъф(?:ка)?\s*[-–:]\s*)?(?:100\s*%\s*)?(полиестер|памук|лен|кадифе|микрофибър|акрил|вълна)$/u);
+   if(m)add("Материал",m[1]);
+  }
+ }
+ if(category==="1538"){
+  put("Материал конструкция","материал на конструкцията","материал на основата","материал на рамката");
+  if(!facts.has("материал конструкция")&&!/крака от|материал на краката|основа от|материал на плота/u.test(body)){
+   const materials=collect("материал","материали");
+   if(materials.length&&materials.every(v=>/^(?:mdf(?: e1)?|мдф(?: e1)?|метал|масивно мангово дърво|мангово дърво|стомана|метал \(стомана\))$/iu.test(v)))
+    for(const v of materials)add("Материал конструкция",/мангово/iu.test(v)?"Дърво":v);
+  }
+ }
+ const dimensions=collect("размер","размери","размери на продукта","размери на артикула","номинален размер");
+ for(const v of dimensions){
+  const d=norm(v).replace(/(\d),(\d)/g,"$1.$2").replace(/[×х]/gu,"x");
+  const pair=d.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/);
+  if(pair)add("Размери (см)",Number(pair[1])+" x "+Number(pair[2]));
+  if(category==="1538"&&!/комплект|сет от/u.test(head)){
+   const round=d.match(/^ø\s*(\d+(?:\.\d+)?)(?:\s*(?:см|cm))?(?:\s*x\s*в?\.?\s*\d+(?:\.\d+)?\s*(?:см|cm))?$/u);
+   if(round&&!/овална|елипса/u.test(head)){add("Дължина",round[1]+" cm");add("Ширина",round[1]+" cm")}
+   const square=d.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*x\s*\d+(?:\.\d+)?\s*(?:см|cm)$/);
+   if(square&&+square[1]===+square[2]){add("Дължина",square[1]+" cm");add("Ширина",square[2]+" cm")}
+  }
+  const labeled=d.match(/^д\.?\s*(\d+(?:\.\d+)?)\s*x\s*ш\.?\s*(\d+(?:\.\d+)?)\s*x\s*в\.?\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/u)||d.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(?:см|cm)\s*\(д\s*x\s*ш\s*x\s*в\)$/u);
+  if(labeled){add("Дължина",labeled[1]+" cm");add("Ширина",labeled[2]+" cm");add("Височина",labeled[3]+" cm")}
+  const height=d.match(/(?:^|x)\s*в(?:исочина|\.)?\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/u);
+  if(height)add("Височина",height[1]+" cm");
+ }
+ if(["3510","3514","3513","366"].includes(category)){
+  for(const v of all.matchAll(/(?:^|[^a-z0-9])([eе]\s*(?:14|27)|gu10|g9)(?![a-z0-9])/gu))add("Тип цокъл",v[1].replace(/\s/g,"").replace("е","e"));
+  put("Материал тяло","материал на тялото","материал на корпуса");
+ }
+ if(category==="2555"&&/с капак(?: |,|$)/u.test(head))add("Тип","С капак");
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
  const fields=(schema?.fields||[]).map(({id,name,values})=>{
@@ -102,8 +173,29 @@ export function attributes(category:string,p:Product,description:string,schemas:
   // capacity in metres and only when it also matches an allowed eMAG value.
   if(category==="1658"&&id===8051&&[...candidates].some(x=>!/^\d+(?:[.,]\d+)?\s*[мm]$/u.test(x)||Number(x.replace(",",".").replace(/\s*[мm]$/u,""))<=0))
    return {id,name,value:"",selected:[]};
-  const exact=values.filter(x=>candidates.has(norm(x)));
-  const value=candidates.size===1&&exact.length===1?exact[0]:"";
+  // Match exact equivalents only. Keep the original API spelling for export.
+  function canonical(raw:string){
+   const key=norm(raw);
+   if([6372,7037,7094,7551].includes(id)){
+    if(/^(?:mdf|мдф)(?:[ _-]?e1)?$/u.test(key))return "mdf";
+    if(/^(?:полипропилен \(pp\)|pp \(полипропилен\))$/u.test(key))return "полипропилен";
+    if(key==="метал (стомана)")return "стомана";
+    if(key==="полиестер (bouclette)")return "полиестер";
+    if(key==="акация"&&!values.some(v=>norm(v)==="акация"))return "дърво";
+   }
+   if([6862,6780,6779,6876].includes(id)){
+    const m=key.match(/^(\d+(?:[.,]\d+)?)\s*(см|cm|мм|mm)$/u);
+    if(m)return Number(m[1].replace(",","."))/(/^(?:мм|mm)$/u.test(m[2])?10:1)+" cm";
+   }
+   return key;
+  }
+  const normalized=new Set(Array.from(candidates,canonical));
+  const exact=Array.from(new Set(values.filter(x=>normalized.has(norm(x)))));
+  if(normalized.size===1&&exact.length>1){
+   const same=exact.find(v=>v===Array.from(facts.get(fieldKey(name))||[])[0])||exact[0];
+   return {id,name,value:same,selected:[same]};
+  }
+  const value=normalized.size===1&&exact.length===1?exact[0]:"";
   return {id,name,value,selected:value?[value]:[]};
  });
  return {source:schema&&!schema.allowed?"Без достъп":source,fields,
