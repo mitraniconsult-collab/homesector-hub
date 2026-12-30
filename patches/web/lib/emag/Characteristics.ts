@@ -25,6 +25,13 @@ const materials="Стъкло Метал Дърво Бамбук MDF Керам�
 // Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
 // Never use a similar model or a shared product title as an identity key.
 const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+ "3560233514639":{"sku":"209021","category":"4309","url":"https://www.atmosphera.com/fr/p/drap-housse--priscia--92099.html","fields":{"6372":"Полиестер","7802":"140 x 190"}},
+ "3560238645031":{"sku":"212416","category":"1585","url":"https://www.atmosphera.com/fr/p/edredon--arka--98625.html","fields":{"6372":"Полиестер"}},
+ "3560231046866":{"sku":"212818","category":"1521","url":"https://www.5five.com/fr/p/buffet-de-cuisine-rectangulaire-4-portes-etageres-5508.html","fields":{"5216":"1 x Шкаф","5704":"Бюфет","6372":"ПДЧ"}},
+ "3560231106775":{"sku":"212928","category":"343","url":"https://www.atmosphera.com/fr/p/cadre-photo--anaya--98596.html","fields":{"5401":"Бежов","6113":"За стена","6372":"Полистирен"}},
+ "3560231036256":{"sku":"213815","category":"343","url":"https://www.atmosphera.com/en/p/photo-frame--sien--109808.html","fields":{"5401":"Кафяв","6113":"За бюро","6372":"Ратан"}},
+ "3560231187040":{"sku":"219602","category":"3493","url":"https://www.atmosphera.com/en/p/mirror--homy--117891.html","fields":{"8163":"Стъкло"}},
+ "3560233814562":{"sku":"174004B","category":"3417","url":"https://www.atmosphera.com/fr/p/lampe-a-poser-enfant-ourson--toxey--14560.html","fields":{"6940":"Нощно шкафче"}},
  "3560238560235":{"sku":"116052","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre-verre-176.html","fields":{"5401":"Прозрачен","6372":"Стъкло"}},
  "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ"}},
  "3560238909003":{"sku":"139578","category":"1544","url":"https://www.hesperide.com/fr/p/transat-suspendu-majorque-ardoise-70550.html","fields":{"6780":"112 cm","6862":"196 cm","7037":"Стомана"}},
@@ -262,6 +269,43 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1566"&&collect("цвят").some(s=>norm(s)==="бежов лен")&&collect("цвят").some(s=>norm(s)==="бежов")){
   const colors=facts.get("цвят");if(colors)for(const s of colors)if(norm(s)==="бежов лен")colors.delete(s);
  }
+ // Use nominal capacity only. Usable volume and open-lid height describe different measurements.
+ if(category==="1652"){
+  put("Механизъм за отваряне","система за отваряне","система на отваряне");
+  if(/(?:с педал|, педал)(?:,|$)/u.test(head))add("Механизъм за отваряне","Педал");
+  for(const s of collect("обем")){
+   const m=norm(s).match(/^(\d+(?:[.,]\d+)?)\s*(?:л|l|литра)(?:\s*\(полезен обем:?\s*\d+(?:[.,]\d+)?\s*л\))?$/u);
+   if(m)add("Капацитет",m[1]+" l");
+  }
+  for(const s of collect("размери")){
+   const m=norm(s).match(/(?:×|х|x)\s*в\.\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)\s*\(отворен:\s*\d+(?:[.,]\d+)?\s*(?:см|cm)\)$/u);
+   if(m)add("Височина",m[1]+" cm");
+  }
+ }
+ if(category==="1622")put("Капацитет","вместимост");
+ if(category==="2997"){
+  if(!facts.has("тип")&&/^бар стол /u.test(head))add("Тип","Бар стол");
+  for(const s of collect("размери","размери на продукта")){
+   const m=norm(s).match(/(?:^|[,;]\s*)дълбочина\s+(\d+(?:[.,]\d+)?)\s*(?:см|cm)(?:,|$)/u);
+   if(m)add("Дълбочина",m[1]+" cm");
+  }
+ }
+ if(category==="343"&&!facts.has("тип рамка")&&collect("монтаж").some(v=>norm(v)==="за стена"))add("Тип рамка","За стена");
+ if(category==="3426"&&/^(?:сгъваема кошница|сгъваем кош) .*, воден зюмбюл$/u.test(head))add("Материал","Воден хиацинт");
+ if(category==="3493"&&/, (?:бамбукова|дървена|метална) рамка(?:,|$)/u.test(head))add("Тип","С рамка");
+ if(category==="1549"&&/^детска картина /u.test(head)){
+  add("Тип продукт","Картина");
+  if(collect("материал").some(v=>norm(v)==="mdf рамка"))add("Тип рамка","С рамка");
+ }
+ if(category==="2557"&&!facts.has("тип продукт")&&/^(?:сет детски закачалки|закачалка за дрехи) /u.test(head))add("Тип продукт","Закачалки");
+ if(category==="3241"&&/^детско бюро /u.test(head))add("Тип продукт","Бюро");
+ if(category==="1584"&&!facts.has("материал")&&collect("материали").length===1)put("Материал","материали");
+ if(category==="4324"){
+  for(const s of collect("размери","размери на продукта")){
+   const m=norm(s).match(/^ø\s*(\d+(?:[.,]\d+)?)\s*[xх×]\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)$/u);
+   if(m){add("Дължина",m[1]+" cm");add("Височина",m[2]+" cm")}
+  }
+ }
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
  const verified=record&&record.sku===p.sku&&record.category===category?record:undefined;
 
@@ -284,6 +328,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
    };
    for(const v of equivalents[official]||[])candidates.delete(v);
    if(verified?.sku==="193931")candidates.delete("дърво");
+   if(verified?.sku==="212416"&&id===6372){candidates.delete("жакард");candidates.delete("полиестер, oeko-tex® сертифициран")}
    candidates.add(norm(official));
   }
   if(!candidates.size&&fieldKey(name)==="тип продукт"){
@@ -330,6 +375,20 @@ export function attributes(category:string,p:Product,description:string,schemas:
   // Match exact equivalents only. Keep the original API spelling for export.
   function canonical(raw:string){
    const key=norm(raw);
+   if(category==="1652"&&id===6952){
+    const l=key.match(/^(\d+(?:[.,]\d+)?)\s*(?:л|l|литра)$/u);
+    if(l)return Number(l[1].replace(",","."))+" l";
+   }
+   if(category==="1622"&&id===6952&&/^\d+\s*мл$/u.test(key))return key.replace(/\s*мл$/u," ml");
+   if(category==="343"&&id===5401&&key==="черна")return "черен";
+   if(category==="1566"&&id===5401&&key==="сиво-кафяв (тауп)")return "сиво-кафяв";
+   if(category==="3426"&&id===10714&&key==="мобилна етажерка на колела"&&candidates.has("колички"))return "колички";
+   if(category==="4324"&&id===6372&&key==="mdf основа с текстилно покритие")return "mdf";
+   if(category==="2086"&&id===6372){
+    if(key==="полистирен hips")return "полистирен";
+    if(key==="хромирана стомана"&&!values.some(v=>norm(v)===key))return "стомана";
+    if(key==="стомана (метал)"||key==="метал"&&["стомана","стомана (метал)"].some(v=>candidates.has(v)))return "стомана";
+   }
    if([6372,7037,7094,7551].includes(id)){
     if(/^(?:mdf|мдф)(?:[ _-]?e1)?$/u.test(key))return "mdf";
     if(/^(?:полипропилен \(pp\)|pp \(полипропилен\))$/u.test(key))return "полипропилен";
