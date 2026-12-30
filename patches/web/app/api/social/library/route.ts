@@ -1,4 +1,6 @@
 import { get, list, put } from "@vercel/blob";
+import { week } from "@/lib/socialWeek";
+import { slotsFor, ready } from "@/lib/socialSlots";
 import { recordKey, validEntry, type Entry } from "@/lib/socialLibrary";
 
 export const runtime = "nodejs";
@@ -39,7 +41,7 @@ export async function POST(req: Request) {
   if (!validEntry(body?.entry) || typeof body.version !== "string" || typeof body.edit !== "boolean")
     return json({error:"Проверете марката, заглавието, HTTPS адресите и правата за употреба."},400);
   const {brand,url,title,media,draft,rights,approved} = body.entry as Entry;
-  const entry = {brand,url,title,media,draft,rights,approved};
+  let entry:Entry = {brand,url,title,media,draft,rights,approved};
   try {
     const {entries,version} = await read();
     if (version !== body.version) return conflict();
@@ -47,6 +49,31 @@ export async function POST(req: Request) {
     const index = entries.findIndex(item => recordKey(item) === key);
     if (!body.edit && index >= 0) return json({error:"Материалът вече съществува. Отворете го от библиотеката."},409);
     if (body.edit && index < 0) return conflict();
+    const previous=entries[index];
+    const fail=(error:string)=>json({error},409);
+    if(body.operation==="claim"||body.operation==="confirm"){
+      if(!previous?.approved || !previous.rights || !previous.slots) return conflict();
+      entry=previous;
+      const slot=entry.slots?.find(s=>s.network===body.network && s.at===body.at);
+      if(!slot)return conflict();
+      if(body.operation==="claim"){
+        if(!ready(entry,slot))return conflict();
+        const product=week.find(p=>p.url===entry.url)!;
+        const stock=await fetch(product.product+".js",{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(8000)});
+        if(!stock.ok||!(await stock.json()).variants.some((v:{sku:string;available:boolean})=>v.sku===product.sku && v.available===true))
+          return fail("Няма потвърдена онлайн наличност.");
+        slot.state="claimed";
+      }else{
+        if(slot.state!=="claimed"||typeof body.receipt!=="string"||!/^https:\/\/app\.metricool\.com\/[^\s]{1,1500}$/.test(body.receipt))return conflict();
+        slot.state="scheduled";slot.receipt=body.receipt;
+      }
+    }else{
+      if(previous?.slots?.some(s=>s.state!=="waiting"))return fail("Вече е започнало насрочване. Проверете в Metricool преди промяна.");
+      if(body.operation==="schedule"){
+        entry.slots=slotsFor(entry);
+        if(!entry.slots.length)return fail("Няма подходящ бъдещ час, разрешена снимка или валиден текст до 2200 знака.");
+      }
+    }
     if (index >= 0) entries.splice(index,1);
     entries.unshift(entry);
     const data = JSON.stringify(entries);
