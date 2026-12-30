@@ -66,6 +66,26 @@ export function attributes(category:string,p:Product,description:string,schemas:
    const options=values.filter(x=>prefix===norm(x)||prefix.startsWith(norm(x)+" "));
    if(options.length===1)candidates.add(norm(options[0]));
   }
+  // Match explicit Bulgarian product wording only against this field's accepted values.
+  const title=norm(p.title);
+  function chooseOne(...labels:string[]){
+   if(candidates.size)return;
+   const accepted=values.filter(x=>labels.some(label=>norm(label)===norm(x)));
+   if(accepted.length===1)candidates.add(norm(accepted[0]));
+  }
+  if(category==="1569"&&id===3157&&/^свещи? без аромат(?: |,|$)/u.test(title)&&
+     !facts.has("аромат")&&!/ароматизирана|с аромат на/iu.test(clean))
+    chooseOne("Без аромат","Без парфюм","Без мирис");
+  if(category==="2086"&&id===5704&&/^диспенсър за сапун /u.test(title))
+    chooseOne("Дозатор за сапун","Диспенсър за сапун");
+  if(category==="1567"&&id===5704){
+   if(/^декоративна фигура /u.test(title))chooseOne("Декоративна фигурка","Фигурка","Фигура");
+   if(/^декоративен панел /u.test(title))chooseOne("Декоративен панел","Панел");
+   if(/^декоративно пано /u.test(title))chooseOne("Пано","Декоративно пано");
+  }
+  if(category==="1611"&&id===7266&&/^купа за салата /u.test(title))chooseOne("Салата","Салати");
+  if(category==="1572"&&id===10714&&/^ароматни потпури /u.test(title))chooseOne("Потпури");
+  if(category==="2555"&&id===6160&&/^кутия за съхранение /u.test(title))chooseOne("Кутия","Кутия за съхранение");
   // BG editor 1566 / 6372 accepts repeated fields. A weave is not a fibre.
   if(category==="1566"&&id===6372){
    const blends=[...candidates,...Array.from(facts.get("състав")||[],norm)]
