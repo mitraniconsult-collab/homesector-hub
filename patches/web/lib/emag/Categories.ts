@@ -1,6 +1,7 @@
 // eMAG.bg merchant taxonomy verified in Product categories on 23 December 2026.
 // Require BOTH Shopify's taxonomy leaf and a Bulgarian product description in the title.
 export const categoryLabels:Record<string,string>={
+ "3647":"Кухненски термометри",
  "3080":"Букети цветя",
  "1633":"Кухненска хартия и салфетки",
  "1586":"Възглавници",
@@ -87,6 +88,10 @@ export const categoryLabels:Record<string,string>={
  "4324": "Табуретки"
 };
 const rules:[string,string[],RegExp][]=[
+ ["1647",["Scrub Brushes"],/^Четка 5five, Бамбук, За търкане$/iu],
+ ["3499",["Artificial Flora"],/^Изкуствена трева за под atmoshpera, 200x40 cm$/iu],
+ ["3644",["Food Dispensers"],/^Дозатор за тесто Quttin$/iu],
+ ["3647",["Cooking Timers"],/^Таймер Quttin за варене на яйца$/iu],
  ["3426",["Utility Hooks"],/^Самозалепваща се кука 5five Stiky\+ с 2 рамена(?:,|$)/iu],
  ["3080",["Artificial Flowering Plants"],/^Сух пампас atmosphera Natural Pampa(?:,|$)/iu],
  ["3760",["Outdoor Furniture Covers"],/^Защитно покривало Hesperide Hambo за правоъгълна маса(?:,|$)/iu],
@@ -227,9 +232,10 @@ const rules:[string,string[],RegExp][]=[
  ["1177",["Jigsaw Puzzles"],/пъзел/iu],
  ["2503",["Carry-On Suitcases"],/куфар/iu],
 ];
-export function classify(v:{title:string;category?:string},vendor:string){
+export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
+ if(leaf==="Baby Gift Sets"&&v.ean==="3560238611241"&&v.sku==="195841B"&&t==="Подаръчни комплекти atmosphera")return "857";
  const dryer=vendor==="5five"&&t.startsWith("Сушилник за дрехи ");
  const mirror=vendor==="atmosphera"&&t.startsWith("Огледало atmosphera ");
  const pillow=vendor==="atmosphera"&&/^Декоративна възглавница atmosphera(?: |,)/iu.test(t);

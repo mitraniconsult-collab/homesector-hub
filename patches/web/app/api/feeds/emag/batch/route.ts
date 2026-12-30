@@ -1,4 +1,5 @@
 import {read,save} from "@/lib/emag/LiveService";
+import {hasMarginFloor} from "@/lib/emag/ListingRules";
 import {classify} from "@/lib/emag/Categories";
 import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=120;
@@ -24,6 +25,7 @@ export async function POST(req:Request){
   const s=await discover();
   const candidates=s.rows.filter(supported);
   const info=new Map<string,import("@/lib/emag/Characteristics").Result>();
+  const prices=new Map<string,number>();
   const checks=new Map<string,string>();
   const options=new Map<string,string>();
   let schemas:import("@/lib/emag/Characteristics").Schemas={};
@@ -33,11 +35,12 @@ export async function POST(req:Request){
    for(const e of inspection.entries){
     if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
+    if(e.b&&hasMarginFloor(e.ean,e.b.variant))prices.set(e.ean,e.b.gross);
     if(e.b?.option)options.set(e.ean,e.b.option);
     checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
-  return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
+  return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");
