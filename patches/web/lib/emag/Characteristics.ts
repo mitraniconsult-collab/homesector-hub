@@ -22,14 +22,52 @@ const norm=(s:string)=>s.normalize("NFC").toLowerCase().replace(/^cлонова/
 const fieldKey=(label:string)=>norm(label).replace(/\s*[:：]$/u,"");
 const colors="Бял Черен Сив Бежов Зелен Син Розов Червен Оранжев Кафяв Златист Сребрист Жълт Прозрачен Натурален".split(" ").concat("Слонова кост");
 const materials="Стъкло Метал Дърво Бамбук MDF Керамика Порцелан Пластмаса Памук Полиестер Жакард Кадифе Лен Ратан Юта Силикон".split(" ").concat("Неръждаема стомана","Мангово дърво");
-// Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
+// Specifications checked 2026-12-30. Bind to the exact variant and BG schema.
 // Never use a similar model or a shared product title as an identity key.
-const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+// Only manufacturer pages populate url. EAN-matched retail references stay in comments.
+const specifications:Record<string,{sku:string;category:string;url?:string;fields:Record<number,string>}>={
  "3560231528409":{"sku":"174277","category":"1566","url":"https://www.atmosphera.com/en/p/children-s-cushion--bear--41052.html","fields":{"5401":"Кафяв","5704":"Декоративна възглавница","6372":"Полиестер"}},
  "3560237548487":{"sku":"178930","category":"3513","url":"https://www.atmosphera.com/fr/p/lampadaire-arc--cuba--13007.html","fields":{"7551":"Дърво","7961":"E27"}},
  "3560237587998":{"sku":"179077","category":"1533","url":"https://www.atmosphera.com/es/p/aparador-de-1-puerta--danik--24884.html","fields":{"6372":"MDF","6780":"94 cm","6862":"40 cm"}},
  "3560232579578":{"sku":"190694","category":"3510","url":"https://www.atmosphera.com/en/p/pendant-light--sea-view--63356.html","fields":{"7551":"Стомана"}},
  "3560232687396":{"sku":"197712","category":"1538","url":"https://www.atmosphera.com/fr/p/table-basse--cabras--84083.html","fields":{"7037":"Дърво"}},
+ "3560239221661":{"sku":"130613","category":"343","url":"https://www.atmosphera.com/fr/p/pele-mele--gael--2165.html","fields":{"5401":"Бял"}},
+ // EAN: https://www.decorationbrands.fr/porte-manteau-enfant-nuage-blanc-h135cm-3560233815309.html
+ "3560233815309":{"sku":"174059","category":"2557","fields":{"4613":"Палто","5704":"Стойка за дрехи"}},
+ // EAN: https://www.e.leclerc/fp/bibliotheque-maison-coffre-a-roulettes-atmosphera-blanc-3560237549125?offerId=237662684
+ "3560237549125":{"sku":"174134","category":"3241","fields":{"5401":"Бял","5704":"Библиотека","6372":"MDF"}},
+ "3560237593470":{"sku":"181466","category":"3499","url":"https://www.atmosphera.com/fr/p/olivier-artificiel-14654.html","fields":{"5464":"Интериор"}},
+ "3560231102784":{"sku":"190176","category":"3426","url":"https://www.5five.com/fr/p/organiseur-l-40-7-cm-beige-4795.html","fields":{"6372":"Полипропилен"}},
+ // EAN: https://www.auchan.fr/atmosphera-kids-bureau-enfant-galip-87cm-blanc/pr-573c0362-0b08-4f3b-9c0b-46068d9a2d35
+ "3560232659027":{"sku":"195866","category":"3241","fields":{"5401":"Бял"}},
+ "3560232687358":{"sku":"197711","category":"1523","url":"https://www.atmosphera.com/es/p/armario-de-2-puertas--tiria--67339.html","fields":{"5401":"Натурален"}},
+ // EAN: https://www.castorama.fr/mkp/agnolia-artificielle-h76cm-vert-atmosphera/3560232735356_CAFR.prd
+ "3560232735356":{"sku":"198159","category":"3499","fields":{"5464":"Интериор"}},
+ // EAN: https://www.decorationbrands.com/set-of-4-karen-ivory-white-organic-coat-hooks-l7-10cm-3560232840500.html
+ "3560232840500":{"sku":"203550","category":"2557","fields":{"4613":"Палто"}},
+ // EAN: https://www.e.leclerc/fp/applique-murale-a-led-champignon-23cm-multicolore-3560232853357
+ "3560232853357":{"sku":"203714","category":"3417","fields":{"6940":"Стена"}},
+ // EAN: https://mochilasmaterialbebe.es/producto/cojin-cactus-de-atmosphera/
+ "3560232995873":{"sku":"205821","category":"1566","fields":{"5704":"Декоративна възглавница"}},
+ // EAN: https://www.auchan.fr/atmosphera-kids-coussin-deco-coeur-ava-38x38cm-rose/pr-2bdb07cb-2f54-4d45-bacc-93834b79f6c9
+ "3560232997259":{"sku":"205860","category":"1566","fields":{"5401":"Розов"}},
+ "3560231110888":{"sku":"213229","category":"1647","url":"https://www.5five.com/fr/p/brosse-a-recurer-l-14-5-cm-beige-5057.html","fields":{"6556":"Четка за почистване"}},
+ // EAN: https://www.castorama.fr/mkp/miroir-mur-cuir-rond-bam-d38-5five/3560231117658_CAFR.prd
+ "3560231117658":{"sku":"213300","category":"3493","fields":{"8163":"Стъкло"}},
+ "3560233009401":{"sku":"155614A","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre--sao--92493.html","fields":{"5401":"Кафяв"}},
+ "3560232853814":{"sku":"174323C","category":"3241","url":"https://www.atmosphera.com/fr/p/fauteuil--basile--87777.html","fields":{"6372":"Полиестер"}},
+ // EAN: https://www.e.leclerc/fp/desserte-salle-de-bain-3-niveaux-colorama-75cm-bleu-3560231191481?offerId=240804167
+ "3560231191481":{"sku":"174762X","category":"3426","fields":{"6372":"MDF"}},
+ // EAN: https://edaxo.ro/product-rum-111840-Carucior-de-bucatarie-cu-3-niveluri-40-x-15-x-75-cm-verde.html
+ "3560231191429":{"sku":"174762V","category":"3426","fields":{"6372":"MDF"}},
+ // EAN: https://www.e.leclerc/fp/lot-de-4-verres-bas-ayla-35cl-rose-3560231175863?offerId=221985603
+ "3560231175863":{"sku":"213949A","category":"1622","fields":{"5704":"Чаша без краче"}},
+ // EAN: https://edaxo.ro/product-rum-87838-Perie-de-toaleta-intr-un-recipient-din-plastic-inchis-9-6-x-35-cm.html
+ "8430852909992":{"sku":"8430852909992","category":"2086","fields":{"6372":"Пластмаса"}},
+ // EAN: https://www.manomano.fr/p/pouf-coffre-bouclette-kaydi-blanc-d35cm-atmosphera-createur-dinterieur-84586137
+ "3560232859724":{"sku":"202255A","category":"4324","fields":{"6372":"Полиестер"}},
+ // EAN: https://www.e.leclerc/fp/pot-a-cotons-en-verre-solis-11cm-ambre-3560231056551?offerId=220631099
+ "3560231056551":{"sku":"214703A","category":"2086","fields":{"5704":"Съд за баня"}},
  "3560232745560":{"sku":"202230","category":"4324","url":"https://www.atmosphera.com/en/p/wooden-bench-85847.html","fields":{"6372":"Дърво","6779":"31 cm","6862":"70 cm"}},
  "3560232863677":{"sku":"204221","category":"3499","url":"https://www.atmosphera.com/it/p/fascio-di-grano--james--90766.html","fields":{"5464":"Интериор"}},
  "3560233534453":{"sku":"207334","category":"2997","url":"https://www.atmosphera.com/it/p/sedia-da-pranzo--visoca--95277.html","fields":{"6160":"Тапициран","6876":"57 cm","7094":"Стомана"}},
@@ -94,7 +132,7 @@ const specifications:Record<string,{sku:string;category:string;url:string;fields
  "3560231046866":{"sku":"212818","category":"1521","url":"https://www.5five.com/fr/p/buffet-de-cuisine-rectangulaire-4-portes-etageres-5508.html","fields":{"5216":"1 x Шкаф","5704":"Бюфет","6372":"ПДЧ"}},
  "3560231106775":{"sku":"212928","category":"343","url":"https://www.atmosphera.com/fr/p/cadre-photo--anaya--98596.html","fields":{"5401":"Бежов","6113":"За стена","6372":"Полистирен"}},
  "3560231036256":{"sku":"213815","category":"343","url":"https://www.atmosphera.com/en/p/photo-frame--sien--109808.html","fields":{"5401":"Кафяв","6113":"За бюро","6372":"Ратан"}},
- "3560231187040":{"sku":"219602","category":"3493","url":"https://www.atmosphera.com/en/p/mirror--homy--117891.html","fields":{"8163":"Стъкло"}},
+ "3560231187040":{"sku":"219602","category":"3493","url":"https://www.atmosphera.com/es/p/espejo--homy--116712.html","fields":{"8163":"Стъкло","6160":"С рамка"}},
  "3560233814562":{"sku":"174004B","category":"3417","url":"https://www.atmosphera.com/fr/p/lampe-a-poser-enfant-ourson--toxey--14560.html","fields":{"6940":"Нощно шкафче"}},
  "3560238560235":{"sku":"116052","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre-verre-176.html","fields":{"5401":"Прозрачен","6372":"Стъкло"}},
  "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ"}},
@@ -513,6 +551,14 @@ export function attributes(category:string,p:Product,description:string,schemas:
     "Стомана":["метал"],
    };
    for(const v of equivalents[official]||[])candidates.delete(v);
+   // PP is the basket material. The frame is MDF.
+   if(verified?.sku==="195918"&&id===6372)candidates.delete("pp/мдф");
+   if(verified?.sku==="155614A"&&id===5401&&body.includes("кафяв дървесен ефект"))candidates.delete("дървесен");
+   if(verified?.sku==="174323C"&&id===6372)
+    candidates.delete('висококачествен текстил тип "букле" с висока износоустойчивост');
+   // The two baskets are PP, mounted on a steel frame. E.Leclerc lists PP as the material.
+   // https://www.e.leclerc/fp/organiseur-coulissant-2-niveaux-placards-40cm-beige-3560231102784
+   if(verified?.sku==="190176"&&id===6372)candidates.delete("метал и полипропилен (pp)");
    if(verified?.sku==="202230"&&id===6372)candidates.delete("топола.");
    // Tess has a velvet cover over an MDF frame. Preserve both facts for review.
    if(verified?.sku==="156911A"&&id===6372){
