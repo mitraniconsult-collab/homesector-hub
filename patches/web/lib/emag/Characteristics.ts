@@ -25,6 +25,22 @@ const materials="Стъкло Метал Дърво Бамбук MDF Керам�
 // Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
 // Never use a similar model or a shared product title as an identity key.
 const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+ "3560238695883":{"sku":"158805","category":"3241","url":"https://www.atmosphera.com/fr/p/coffre-a-jouets-et-bibliotheque-enfant-12403.html","fields":{"5401":"Бял"}},
+ "3560231624828":{"sku":"188252","category":"3241","url":"https://www.atmosphera.com/it/p/poltrona-per-bambini--leo--78761.html","fields":{"5401":"Бежов"}},
+ "3560231651213":{"sku":"189602","category":"3613","url":"https://www.5five.com/fr/p/egouttoir-extensible-12-assiettes-gris-2591.html","fields":{"6372":"Инокс"}},
+ "3560231103019":{"sku":"190188","category":"3426","url":"https://www.5five.com/fr/p/organiseur-l-38-6-cm-beige-4803.html","fields":{"6372":"Полипропилен"}},
+ "3560232595790":{"sku":"192921","category":"4324","url":"https://www.atmosphera.com/fr/p/pouf-pliant--double--ezzio--61356.html","fields":{"6372":"MDF","6779":"38 cm","6862":"76 cm"}},
+ "3560233000477":{"sku":"193605","category":"1533","url":"https://www.5five.com/fr/p/chiffonier-5-tiroirs-effet-bois-naturel-4561.html","fields":{"6372":"ПДЧ"}},
+ "3560233530578":{"sku":"193642","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-niveaux-beige-4263.html","fields":{"6372":"MDF"}},
+ "3560232659102":{"sku":"195873","category":"3241","url":"https://www.atmosphera.com/en/p/folding-chair--fox--65618.html","fields":{"5401":"Бял","6372":"Стомана"}},
+ "3560232694615":{"sku":"195918","category":"3241","url":"https://www.atmosphera.com/fr/p/meuble-rangement-enfant--iduna--84187.html","fields":{"5401":"Многоцветен","5704":"Органайзер","6372":"MDF"}},
+ "3560231047085":{"sku":"212829","category":"1525","url":"https://www.5five.com/fr/p/etagere-rectangulaire-2-porte-s--5470.html","fields":{"6372":"ПДЧ"}},
+ "3560231057541":{"sku":"214107","category":"3499","url":"https://www.atmosphera.com/en/p/artificial-flower-in-pot--asia--110334.html","fields":{"5464":"Интериор"}},
+ "3560231043285":{"sku":"214226","category":"4324","url":"https://www.atmosphera.com/en/p/pouf--jaiko--110459.html","fields":{"6372":"MDF","6779":"38 cm","6862":"76 cm"}},
+ "3560231150556":{"sku":"215582","category":"3493","url":"https://www.atmosphera.com/en/p/mirror--lucas--110239.html","fields":{"7219":"За стена"}},
+ "3560232959660":{"sku":"174318A","category":"3241","url":"https://www.atmosphera.com/en/p/children-s-table--gentleness--90421.html","fields":{"5401":"Бежов"}},
+ "3560238609866":{"sku":"174318D","category":"3241","url":"https://www.atmosphera.com/en/p/children-s-side-table--softness--99987.html","fields":{"5401":"Бял"}},
+ "3560232705540":{"sku":"197333C","category":"4324","url":"https://www.atmosphera.com/en/p/double-folding-pouf--lilou--66148.html","fields":{"6779":"38 cm","6862":"76 cm"}},
  "3560238470381":{"sku":"100187","category":"1521","url":"https://www.5five.com/fr/p/dessertes-2-niveaux-blanc-1231.html","fields":{"5401":"Бял","6372":"MDF"}},
  "3560238334065":{"sku":"157099","category":"3761","url":"https://www.atmosphera.com/en/p/screen--dream--41476.html","fields":{"8902":"Бамбук"}},
  "3560234681101":{"sku":"171144","category":"1544","url":"https://www.hesperide.com/en/p/set-of-2-garden-armchairs-oriengo-anthracite---graphite-84734.html","fields":{"6780":"56 cm","6862":"62 cm","7037":"Алуминий"}},
@@ -327,6 +343,51 @@ export function attributes(category:string,p:Product,description:string,schemas:
    if(m){add("Дължина",m[1]+" cm");add("Височина",m[2]+" cm")}
   }
  }
+ // Use the pack description to distinguish place settings from the total piece count.
+ if(category==="1617"&&/^сервиз за хранене /u.test(head)){
+  if(/,\s*порцелан$/u.test(head)&&body.includes("порцелан"))add("Материал","Порцелан");
+  if(/,\s*12 части(?:,|$)/u.test(head)){
+   add("Брой/комплект","12");
+   if(["4 чинии за основно ястие","4 купи за супа","4 чинии за десерт"].every(line=>
+    lines.some(x=>norm(x).startsWith(line+" "))))add("Брой хора","4");
+  }
+ }
+ if(category==="1618"&&/^десертна чиния /u.test(head)){
+  add("Тип продукт","Чиния");add("Предназначен за","Десерт");
+ }
+ if(category==="1611"&&/^(?:дълбока|японска) купа /u.test(head)){
+  add("Тип продукт","Купа");
+  if(body.includes("изработена от висококачествен декориран порцелан"))add("Материал","Порцелан");
+ }
+ if(category==="3644"&&/^комплект мерителни купи .+ 9в1$/u.test(head)&&body.includes("9 части за приготвяне"))add("Брой","9");
+ if(category==="1567"&&head.startsWith("керамична касичка "))add("Тип продукт","Касичка");
+ if(category==="1569"&&head.startsWith("комплект свещи без аромат ")&&!facts.has("аромат")&&!/ароматизирана|с аромат на/u.test(body)){
+  add("Тип продукт","Свещ");add("Парфюм","Без аромат");
+ }
+ if(category==="1569"&&head.startsWith("ароматизирана свещ "))add("Тип продукт","Свещ");
+ if(category==="147"&&head.includes(", индукция,"))add("Източник на топлина","Индукция");
+ if(category==="3623"&&head.startsWith("метална форма за хлебни печива ")){
+  add("Тип продукт","Форма за печене");add("Материал","Метал");
+ }
+ if(category==="3426"&&head.startsWith("метална стойка за кухненска хартия ")){
+  add("Тип","Поставка");add("Материал","Метал");
+ }
+ if(category==="3426"&&head.startsWith("поставка за книги "))add("Тип","Поставка");
+ if(category==="2086"){
+  if(head.startsWith("тоалетна четка "))add("Тип продукт","Четка WC");
+  if(head.startsWith("поставка за четки за зъби ")||(head.startsWith("чаша за баня ")&&body.includes("подходяща за четки за зъби"))){
+   add("Тип продукт","Поставка за четка за зъби");
+   if(head.endsWith(" смола")&&body.includes("термоустойчива смола"))add("Материал","Смола");
+  }
+ }
+ if(category==="1550"&&head.startsWith("часовник настолен "))add("Тип часовник","За маса");
+ if(category==="3241"){
+  if(head.startsWith("детска библиотека "))add("Тип продукт","Библиотека");
+  if(head.startsWith("детски сгъваем стол "))add("Тип продукт","Стол");
+ }
+ if(category==="3493"&&/декоративен елемент за стена|естествен акцент за стена/u.test(body))add("Тип монтиране","За стена");
+ if(category==="3493"&&body.includes("с рамки от mdf"))add("Тип","С рамка");
+ if(category==="3499"&&head.startsWith("изкуствена трева за под ")&&body.includes("балкона")&&body.includes("терасата"))add("Употреба","Екстериор");
  // Keep each inference specific to the BG category and its own field.
  if(category==="1196"&&/^детска палатка /u.test(head)){
   if(!facts.has("тип продукт"))add("Тип продукт","Палатка");
@@ -472,6 +533,9 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(l)return Number(l[1].replace(",","."))+" l";
    }
    if(category==="1622"&&id===6952&&/^\d+\s*мл$/u.test(key))return key.replace(/\s*мл$/u,values.some(v=>norm(v)===key)?" мл":" ml");
+   if(category==="3241"&&id===6372&&(key==="mdf e1/pine"||key==="мдф /бор"||key==="mdf"&&candidates.has("мдф /бор")))return "mdf + борова дървесина";
+   if(category==="4324"&&id===6372&&key==="mdf.")return "mdf";
+   if(category==="1584"&&id===6372&&key==="полиестер, с ефект „вълна“")return "полиестер";
    if(category==="343"&&id===5401&&key==="черна")return "черен";
    if(category==="1566"&&id===5401&&key==="сиво-кафяв (тауп)")return "сиво-кафяв";
    if(category==="3426"&&id===10714&&key==="мобилна етажерка на колела"&&candidates.has("колички"))return "колички";
