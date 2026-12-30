@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import secrets
+import sqlite3
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -15,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 from .adapters import Shopify, Eleven, verify, variables
 from .engine import Engine
 from .simulation import Simulator, run
+from .task_drafts import DraftStore, TaskDraft, TaskConflict, TaskReview
 
 log=logging.getLogger("phone")
 mode=os.getenv("PHONE_MODE","simulation")
@@ -152,6 +154,11 @@ def demo_session(token):
         return token,sessions[token][1]
 
 
+def review_ready():
+    return (not demo and mode == "simulation" and os.getenv("PHONE_TASK_DRAFTS") == "enabled"
+            and os.getenv("PHONE_TASK_REVIEW") == "enabled")
+
+
 def api(e,role,actor,data):
     cmd=data.get("cmd","report")
     oid=str(data.get("id",""))
@@ -161,7 +168,17 @@ def api(e,role,actor,data):
             raise HTTPException(403)
         if cmd in ("settings","cost","reconcile","voice") and role!="admin":
             raise HTTPException(403)
-        if cmd=="stop":
+        if cmd=="task_review":
+            if not review_ready() or e.mode!="simulation":
+                raise HTTPException(404)
+            review=TaskReview.model_validate(data)
+            try:
+                result=DraftStore(base/"task-drafts.db").review(review.id,review.value,actor)
+            except TaskConflict:
+                raise HTTPException(409)
+            if result is None:
+                raise HTTPException(404)
+        elif cmd=="stop":
             e.halt(actor)
         elif cmd=="settings":
             e.configure(value,data["version"],actor)
@@ -178,7 +195,14 @@ def api(e,role,actor,data):
             e.operate(cmd,oid,value,actor)
         else:
             raise HTTPException(400)
-    return dict(e.report(role),selected=oid,voiceReady=role=="admin" and voice_ready(),demo=demo)
+    report=dict(e.report(role),selected=oid,voiceReady=role=="admin" and voice_ready(),demo=demo)
+    if review_ready() and e.mode=="simulation" and role in ("operator","admin"):
+        report["taskReviewReady"]=True
+        try:
+            report["taskDrafts"]=DraftStore(base/"task-drafts.db").list_for_review()
+        except (OSError, sqlite3.Error):
+            report["taskDraftsError"]=True
+    return report
 
 
 def voice_ready():
@@ -212,6 +236,41 @@ async def control(req:Request):
     if token:
         response.set_cookie("phone_demo",token,httponly=True,secure=req.url.scheme=="https",samesite="strict",max_age=3600)
     return response
+
+
+def draft_access(req):
+    # Separate scope from PHONE_API_TOKEN. Disabled by default, including public demo and pilot.
+    if demo or mode != "simulation" or os.getenv("PHONE_TASK_DRAFTS") != "enabled":
+        raise HTTPException(404)
+    token = os.getenv("PHONE_TASK_TOKEN", "")
+    if len(token) < 32 or token == os.getenv("PHONE_API_TOKEN") or not hmac.compare_digest(
+            req.headers.get("authorization", ""), "Bearer " + token):
+        raise HTTPException(401)
+    limit(req, "task_drafts", 20)
+    return DraftStore(base / "task-drafts.db")
+
+
+@app.post("/api/phone/tasks/drafts")
+async def create_task_draft(req: Request):
+    store = draft_access(req)
+    if req.headers.get("content-type", "").split(";", 1)[0].strip() != "application/json":
+        raise HTTPException(415)
+    draft = TaskDraft.model_validate_json(await raw_body(req, 2048))
+    try:
+        return await run_in_threadpool(store.create, draft)
+    except TaskConflict:
+        raise HTTPException(409)
+    except OverflowError:
+        raise HTTPException(429)
+
+
+@app.get("/api/phone/tasks/drafts/{task_id}")
+async def get_task_draft(task_id: str, req: Request):
+    store = draft_access(req)
+    result = await run_in_threadpool(store.get, task_id)
+    if not result:
+        raise HTTPException(404)
+    return result
 
 
 if demo:
