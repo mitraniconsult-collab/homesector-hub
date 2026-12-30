@@ -68,6 +68,32 @@ const specifications:Record<string,{sku:string;category:string;url?:string;field
  "3560232859724":{"sku":"202255A","category":"4324","fields":{"6372":"Полиестер"}},
  // EAN: https://www.e.leclerc/fp/pot-a-cotons-en-verre-solis-11cm-ambre-3560231056551?offerId=220631099
  "3560231056551":{"sku":"214703A","category":"2086","fields":{"5704":"Съд за баня"}},
+ // EAN: https://www.decorationbrands.com/mix-n-modul-1-shelf-natural-wood-effect-3560239679141.html
+ "3560239679141":{"sku":"138966","category":"1525","fields":{"7238":"1"}},
+ // EAN: https://www.decorationbrands.com/mix-n-modul-2-shelves-natural-wood-effect-3560239679189.html
+ "3560239679189":{"sku":"138967","category":"1525","fields":{"7238":"2"}},
+ // EAN: https://www.decorationbrands.com/mix-n-modul-9-shelves-natural-oak-effect-3560239679226.html
+ "3560239679226":{"sku":"138971","category":"1525","fields":{"7238":"9"}},
+ // EAN: https://www.decorationbrands.com/mix-n-modul-8-shelves-natural-oak-effect-3560238664919.html
+ "3560238664919":{"sku":"160478","category":"1525","fields":{"7238":"8"}},
+ // EAN: https://www.decorationbrands.com/mix-n-modul-indus-6-shelves-dark-wood-effect-3560233823649.html
+ "3560233823649":{"sku":"167864","category":"1525","fields":{"7238":"6"}},
+ // EAN: https://www.brw.pl/regal-wysoki-z-4-polkami-kali-naturalny%2C86339
+ "3560237551548":{"sku":"173686","category":"1525","fields":{"7238":"4"}},
+ // EAN: https://www.e.leclerc/fp/desserte-de-rangement-avec-portes-aliaj-3560232575655?offerId=85838818
+ "3560232575655":{"sku":"189642","category":"3426","fields":{"6372":"ПДЧ"}},
+ // EAN: https://www.castorama.fr/etagere-de-salle-de-bain-bambou-avec-panier-a-linge-five-simply-smart-tidy-box/3560233019561_CAFR.prd
+ "3560233019561":{"sku":"204938","category":"1525","fields":{"7238":"2"}},
+ // EAN: https://www.castorama.fr/etagere-de-salle-de-bain-bambou-avec-panier-a-linge-double-compartiments-five-simply-smart-tidy-box/3560233019622_CAFR.prd
+ "3560233019622":{"sku":"204939","category":"1525","fields":{"7238":"2"}},
+ // EAN: https://www.brw.pl/regal-wysoki-z-4-polkami-kali-szary%2C86331
+ "3560237551555":{"sku":"173686A","category":"1525","fields":{"7238":"4"}},
+ // EAN: https://www.brw.pl/regal-wysoki-z-4-polkami-kali-bialy%2C86330
+ "3560237551609":{"sku":"173686C","category":"1525","fields":{"7238":"4"}},
+ // EAN: https://www.decorationbrands.com/lilou-cushion-aegean-blue-45x45cm-3560231091408.html
+ "3560231091408":{"sku":"146200I","category":"1566","fields":{"5401":"Син"}},
+ // EAN: https://www.e.leclerc/fp/coussin-dehoussable-ivoire-pompons-gris-ardoise-30-x-50-cm-3560237581323?offerId=3052449
+ "3560237581323":{"sku":"181025L","category":"1566","fields":{"5401":"Сив"}},
  "3560232745560":{"sku":"202230","category":"4324","url":"https://www.atmosphera.com/en/p/wooden-bench-85847.html","fields":{"6372":"Дърво","6779":"31 cm","6862":"70 cm"}},
  "3560232863677":{"sku":"204221","category":"3499","url":"https://www.atmosphera.com/it/p/fascio-di-grano--james--90766.html","fields":{"5464":"Интериор"}},
  "3560233534453":{"sku":"207334","category":"2997","url":"https://www.atmosphera.com/it/p/sedia-da-pranzo--visoca--95277.html","fields":{"6160":"Тапициран","6876":"57 cm","7094":"Стомана"}},
@@ -99,7 +125,8 @@ const specifications:Record<string,{sku:string;category:string;url?:string;field
  "3560233530578":{"sku":"193642","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-niveaux-beige-4263.html","fields":{"6372":"MDF"}},
  "3560232659102":{"sku":"195873","category":"3241","url":"https://www.atmosphera.com/en/p/folding-chair--fox--65618.html","fields":{"5401":"Бял","6372":"Стомана"}},
  "3560232694615":{"sku":"195918","category":"3241","url":"https://www.atmosphera.com/fr/p/meuble-rangement-enfant--iduna--84187.html","fields":{"5401":"Многоцветен","5704":"Органайзер","6372":"MDF"}},
- "3560231047085":{"sku":"212829","category":"1525","url":"https://www.5five.com/fr/p/etagere-rectangulaire-2-porte-s--5470.html","fields":{"6372":"ПДЧ"}},
+ // Shelf count: https://www.e.leclerc/fp/etagere-3-cases-mix-n-match-3560231047085?offerId=190322457
+ "3560231047085":{"sku":"212829","category":"1525","url":"https://www.5five.com/fr/p/etagere-rectangulaire-2-porte-s--5470.html","fields":{"6372":"ПДЧ","7238":"3"}},
  "3560231057541":{"sku":"214107","category":"3499","url":"https://www.atmosphera.com/en/p/artificial-flower-in-pot--asia--110334.html","fields":{"5464":"Интериор"}},
  "3560231043285":{"sku":"214226","category":"4324","url":"https://www.atmosphera.com/en/p/pouf--jaiko--110459.html","fields":{"6372":"MDF","6779":"38 cm","6862":"76 cm"}},
  "3560231150556":{"sku":"215582","category":"3493","url":"https://www.atmosphera.com/en/p/mirror--lucas--110239.html","fields":{"7219":"За стена"}},
@@ -135,10 +162,12 @@ const specifications:Record<string,{sku:string;category:string;url?:string;field
  "3560231187040":{"sku":"219602","category":"3493","url":"https://www.atmosphera.com/es/p/espejo--homy--116712.html","fields":{"8163":"Стъкло","6160":"С рамка"}},
  "3560233814562":{"sku":"174004B","category":"3417","url":"https://www.atmosphera.com/fr/p/lampe-a-poser-enfant-ourson--toxey--14560.html","fields":{"6940":"Нощно шкафче"}},
  "3560238560235":{"sku":"116052","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre-verre-176.html","fields":{"5401":"Прозрачен","6372":"Стъкло"}},
- "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ"}},
+ // Shelf count: https://www.manomano.fr/p/etagere-4-cases-mix-n-modul-five-15308289?model_id=8541942
+ "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ","7238":"4"}},
  "3560238909003":{"sku":"139578","category":"1544","url":"https://www.hesperide.com/fr/p/transat-suspendu-majorque-ardoise-70550.html","fields":{"6780":"112 cm","6862":"196 cm","7037":"Стомана"}},
  "3560238902813":{"sku":"139772","category":"1545","url":"https://www.hesperide.com/en/p/square-extendable-garden-table-piazza-graphite-83868.html","fields":{"6780":"90 cm","6862":"90 cm","7094":"Алуминий","8489":"Разтегателна"}},
- "3560231537647":{"sku":"181271","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-cases-avec-portes-effet-chene-naturel-357.html","fields":{"6372":"ПДЧ"}},
+ // Shelf count: https://www.decorationbrands.com/mix-n-modul-natural-oak-effect-3-shelves-with-doors-3560231537647.html
+ "3560231537647":{"sku":"181271","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-cases-avec-portes-effet-chene-naturel-357.html","fields":{"6372":"ПДЧ","7238":"3"}},
  "3560231627867":{"sku":"181324","category":"1533","url":"https://www.5five.com/fr/p/caisson-6-tiroirs-effet-bois-naturel-2471.html","fields":{"6372":"ПДЧ"}},
  "3560231553562":{"sku":"185858","category":"343","url":"https://www.atmosphera.com/fr/p/pele-mele--mia--15559.html","fields":{"5401":"Бежов","6113":"За стена"}},
  "3560232569791":{"sku":"189564","category":"3596","url":"https://www.5five.com/fr/p/bocal-verre-couvercle-contour-acier-2l-3001.html","fields":{"5704":"Буркан","6372":"Стъкло"}},
@@ -272,7 +301,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  "1567":[["Тип продукт",/^(?:комплект )?декоратив(?:но пано|ен панел) /u,"Пана"]],
  "1572":[["Тип",/^пълнител за дифузер /u,"Резерви"]],
  "1177":[["Тип",/^детски дървен пъзел /u,"От дърво"]],
- "3426":[["Тип",/^(?:разтегателен |плъзгащ се )?органайзер /u,"Органайзер"],["Тип",/^(?:сет |комплект )/u,"Комплект"],["Тип",/^(?:сгъваем кош |кош за съхранение |сгъваема кошница )/u,"Кошница за съхранение"],["Тип",/^малка чанта за съхранение /u,"Чанта за съхранение"],["Тип",/^количка /u,"колички"]],
+ "3426":[["Тип",/^(?:разтегателен |плъзгащ се )?органайзер /u,"Органайзер"],["Тип",/^(?:сет |комплект )/u,"Комплект"],["Тип",/^(?:сгъваем кош |кош за съхранение |сгъваема кошница )/u,"Кошница за съхранение"],["Тип",/^малка чанта за съхранение /u,"Чанта за съхранение"],["Тип",/^(?:кухненска )?количка /u,"колички"]],
  "3241":[["Тип продукт",/^детски стол /u,"Стол"],["Тип продукт",/^детска маса /u,"Маса"]],
  "1565":[["Тип продукт",/^декоративна ваза /u,"Ваза"]],
  "1591":[["Тип продукт",/^хавлия за баня /u,"Кърпа за баня"]],
@@ -531,7 +560,12 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
- const verified=record&&record.sku===p.sku&&record.category===category?record:undefined;
+ const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
+ // For a trolley moved from 1521, carry over its verified material only.
+ const exactVariant=record&&record.sku===p.sku?record:undefined;
+ const verified:typeof record=exactVariant?.category===category?exactVariant:
+  trolley&&exactVariant?.category==="1521"&&exactVariant.fields[6372]
+   ?{...exactVariant,category,fields:{6372:exactVariant.fields[6372]}}:undefined;
 
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
@@ -552,6 +586,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
    };
    for(const v of equivalents[official]||[])candidates.delete(v);
    // PP is the basket material. The frame is MDF.
+   if(verified?.sku==="146200I"&&id===5401)candidates.delete("егейско синьо");
    if(verified?.sku==="195918"&&id===6372)candidates.delete("pp/мдф");
    if(verified?.sku==="155614A"&&id===5401&&body.includes("кафяв дървесен ефект"))candidates.delete("дървесен");
    if(verified?.sku==="174323C"&&id===6372)
