@@ -40,8 +40,8 @@ export async function POST(req: Request) {
   const body = await req.json().catch(()=>null);
   if (!validEntry(body?.entry) || typeof body.version !== "string" || typeof body.edit !== "boolean")
     return json({error:"Проверете марката, заглавието, HTTPS адресите и правата за употреба."},400);
-  const {brand,url,title,media,draft,rights,approved} = body.entry as Entry;
-  let entry:Entry = {brand,url,title,media,draft,rights,approved};
+  const {brand,url,title,media,draft,rights,approved,tvVariant,tvEnabled,tvMood} = body.entry as Entry;
+  let entry:Entry = {brand,url,title,media,draft,rights,approved,tvVariant,tvEnabled,tvMood};
   try {
     const {entries,version} = await read();
     if (version !== body.version) return conflict();
@@ -51,7 +51,11 @@ export async function POST(req: Request) {
     if (body.edit && index < 0) return conflict();
     const previous=entries[index];
     const fail=(error:string)=>json({error},409);
-    if(body.operation==="claim"||body.operation==="confirm"){
+    if(body.operation==="tv"){
+      if(!previous||!body.edit)return conflict();
+      entry={...previous,tvVariant,tvEnabled,tvMood};
+      if(!validEntry(entry))return fail("Проверете медията, варианта и правата за ТВ.");
+    }else if(body.operation==="claim"||body.operation==="confirm"){
       if(!previous?.approved || !previous.rights || !previous.slots) return conflict();
       entry=previous;
       const slot=entry.slots?.find(s=>s.network===body.network && s.at===body.at);
@@ -87,3 +91,4 @@ export async function POST(req: Request) {
     return current && current.version !== body.version ? conflict() : unavailable();
   }
 }
+
