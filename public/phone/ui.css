@@ -70,3 +70,8 @@ hs-phone td:nth-child(7):before{content:"Опити · "}
 hs-phone td:last-child{width:100%;color:#606860}
 hs-phone :is(input,select){font-size:16px}
 }
+hs-phone .task-list{display:grid;gap:10px;margin-top:12px}
+hs-phone .task-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;border:1px solid var(--line);border-radius:11px;padding:14px}
+hs-phone .task-card p{margin:4px 0}
+hs-phone .task-card>div:first-child{flex:1;min-width:175px}
+@media(max-width:720px){hs-phone .task-card .line{width:100%}hs-phone .task-card .line button{flex:1}}
