@@ -64,6 +64,7 @@ export default function SocialPage() {
   }
   return <>
     <div className="pageHead"><div><h1>Social · Галерия</h1><p>Изберете снимка и подгответе български текст за преглед.</p></div><div className="actions"><button className="btn primary" disabled={!!busy} onClick={collect}>{busy === "collect" ? "Проверявам…" : "Провери източниците"}</button></div></div>
+    <p><a className="btn primary" href="/social/week">Календар за одобрение · 31.12 – 06.01 →</a></p>
     <Library seed={seed} clear={()=>setSeed(undefined)} />
     <div className="notice">На този етап се проверяват публичните сайтове на марките, не техните Instagram/Facebook постове. Събраните материали са локални до добавянето им в общата библиотека. Публикуване се извършва само след ваше потвърждение.</div>
     {error && <p className="notice" role="alert">{error}</p>}{info && <p className="card" role="status">{info}</p>}
