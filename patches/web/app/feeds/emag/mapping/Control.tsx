@@ -111,12 +111,19 @@ function NewBatch(){
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):q.until?"XML е изтекъл. Проверете в eMAG дали е приет, преди да приключите партидата.":"Няма активна партида.";
  useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));setNext(x.next||0);if(x.until>0){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
- async function submit(action:string){
+ async function submit(action:string,prices?:unknown):Promise<void>{
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
- const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:entries.map(x=>x.b)})});
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:prices??entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
+ if(action==="retryRejected"&&q.changes){
+  if(prices)throw Error("Междувременно цените се промениха. Проверете отново.");
+  const lines=q.changes.map((v:{sku:string;from:number;to:number})=>v.sku+" · "+(v.from/100).toFixed(2)+" → "+(v.to/100).toFixed(2)+" €").join("\n");
+  if(window.confirm("Повторно подаване по текущите цени в Shopify с ДДС?\n"+lines))await submit(action,q.changes);
+  else show("Повторението е отменено.");
+  return;
+ }
  if(action==="preview")update(q.entries);else {update([]);change("");show(status(q));if(action==="retryRejected"){mark(q);stamp("Още няма генериран XML за тази партида.")}else if(action==="finish"){setNext(q.next);mark(null);}else void fetch(url,{cache:"no-store"}).then(y=>y.json()).then(mark)}
  }catch(e){update([]);show(e instanceof Error?e.message:"Проверете данните")}finally{toggle(false);check(false)}
  }
