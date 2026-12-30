@@ -74,3 +74,14 @@ const moreCases=[
 ];
 for(const row of moreCases)assert.equal(fieldCheck(...row.slice(0,6)),row[6],row[4]);
 console.log("10 additional checks passed");
+const lid="Капак за тоалетна чиния";
+const byCode=(ean,sku,values=[lid],description="",category="3743")=>attributes(category,{title:"Тоалетна седалка 5five Colors, HDF",ean,sku},description,{[category]:{allowed:true,fields:[{id:5704,name:"Тип продукт:",values}]}});
+const barcode="3560231191665";
+assert.equal(byCode(barcode,"138005X").ready,true);
+assert.match(byCode(barcode,"138005X").manufacturer,/^https:\/\/www\.5five\.com\//);
+assert.equal(byCode(barcode,"138005W").ready,false);
+assert.equal(byCode("0000000000000","138005X").ready,false);
+assert.equal(byCode(barcode,"138005X",["Капак"]).ready,false);
+assert.equal(byCode(barcode,"138005X",[lid,"Капак"],"Тип продукт: Капак").ready,false);
+assert.equal(byCode(barcode,"138005X",[lid],"","1566").ready,false);
+console.log("7 manufacturer checks passed");
