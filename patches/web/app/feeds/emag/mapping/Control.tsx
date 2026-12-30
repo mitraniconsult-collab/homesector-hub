@@ -35,7 +35,7 @@ function DraftReview({created}:{created:number}){
  {rows.length>0&&<button className="btn" onClick={()=>exportDetails(rows)}>Експорт за проверка</button>}
  {rows.map(x=><div key={x.ean}>№{x.id} · {x.title} · {x.ean} {x.error&&" · "+x.error}<Fields spec={x.details}/></div>)}</div>
 }
-type CatalogData={phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;supported:boolean}[]};
+type CatalogData={schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;supported:boolean}[]};
 function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  const [filter,choose]=useState(''),[search,query]=useState('');
  const [data,set]=useState<CatalogData|null>(null);
@@ -64,6 +64,9 @@ function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
  return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.rows.length} за обработка</summary>
  <p>{when((data.finished||0)*1000)} · Валиден уникален EAN с наличност в България · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
  <p>{data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · Преминали проверките в Hub · {data.rows.filter(x=>x.check==="ok").length} · Нови продукти · {data.lookup==="verified"?data.rows.filter(x=>x.match==="new").length:"неизвестно"} · Готови нови · {data.lookup==="verified"?pending.length:"неизвестно"} · За добавяне на оферта · {data.lookup==="verified"?data.rows.filter(x=>x.match==="attach").length:"неизвестно"}</p>
+ {data.schemas&&<details><summary>Допустими стойности по категории в eMAG</summary>
+ {Object.entries(data.schemas).filter(([id])=>data.rows.some(x=>x.emag===id)).map(([id,s])=><details key={id}><summary>{id} · {categoryLabels[id]}</summary>
+ {s.fields.map(f=><p key={f.id}>{f.id} · {f.name} {f.values.join(" | ")||"Няма списък"}</p>)}</details>)}</details>}
  {missingSchemas.size>0&&<details><summary>Липсващи схеми по категории ({missingSchemas.size})</summary>
  <p>Изберете категория, за да видите засегнатите варианти.</p>
  {Array.from(missingSchemas).sort((a,b)=>b[1]-a[1]).map(([id,count])=><button type="button" className="btn" key={id} onClick={()=>{choose("schema:"+id);query("")}}>{id} · {categoryLabels[id]} ({count})</button>)}</details>}

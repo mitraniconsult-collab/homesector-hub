@@ -26,8 +26,10 @@ export async function POST(req:Request){
   const info=new Map<string,import("@/lib/emag/Characteristics").Result>();
   const checks=new Map<string,string>();
   const options=new Map<string,string>();
+  let schemas:import("@/lib/emag/Characteristics").Schemas={};
   if(candidates.length){
    const inspection=await inspect(candidates.map(v=>v.ean),undefined,true);
+   schemas=inspection.schemas;
    for(const e of inspection.entries){
     if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
@@ -35,7 +37,7 @@ export async function POST(req:Request){
     checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?"ok":"changed"):e.error||"invalid");
    }
   }
-  return out({...s,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
+  return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");
