@@ -83,7 +83,9 @@ export async function discover(){
  const registry=await read<{offers:Offer[]}>("offer-registry"),q=await read<Batch>("listing-queue");
  if(!registry?.offers.length)throw Error("registry");
  const known=new Set([...registry.offers.map(x=>x.ean),...added.map(x=>x[1]),...(q?.reserved||reviewed).map(x=>x.ean)]);
- const rows=s.rows.filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
+ // Exact EAN results confirmed in eMAG.bg on 2026-12-30. Do not recreate on a transient lookup miss.
+ const existing=new Set(["3560233841230","3560232864193","3560237549996","3560237583273","3560239402312","3560231051976","3560232708466","3560232782428","3560233808875","3560234489660","3560238658659","3560239460695","3560239460770","3560232601927","3560237546131","3560231557874","3560233526007","3560234469334","3560238322093","3560231042615","3560231558598","3560233568908","3560232679438","3560232690754","3560233822956","3560237550015","3560237556192","3560238509692"]);
+ const rows=s.rows.map(x=>x.match==="new"&&existing.has(x.ean)?{...x,match:"hold" as const}:x).filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
 export function supported(x:Candidate){return !!classify(x,x.brand)}

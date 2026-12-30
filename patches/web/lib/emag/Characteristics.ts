@@ -3,8 +3,8 @@ import {categoryLabels} from "./Categories";
 export type Field={id:number;name:string;values:string[]};
 export type Schema={allowed:boolean;fields:Field[]};
 export type Schemas=Record<string,Schema>;
-type Product={title:string;category?:string;options?:{name:string;value:string}[]};
-export type Result={source:string;facts:Record<string,string[]>;fields:(Omit<Field,"values">&{value:string;selected:string[]})[];ready:boolean};
+type Product={title:string;ean?:string;sku?:string;category?:string;options?:{name:string;value:string}[]};
+export type Result={manufacturer?:string;source:string;facts:Record<string,string[]>;fields:(Omit<Field,"values">&{value:string;selected:string[]})[];ready:boolean};
 const field=(id:number,name:string,values:string[]):Field=>({id,name,values});
 // Subsets verified in the BG editor. Never substitute a different value when absent.
 const local:Schemas={
@@ -22,6 +22,98 @@ const norm=(s:string)=>s.normalize("NFC").toLowerCase().replace(/^cлонова/
 const fieldKey=(label:string)=>norm(label).replace(/\s*[:：]$/u,"");
 const colors="Бял Черен Сив Бежов Зелен Син Розов Червен Оранжев Кафяв Златист Сребрист Жълт Прозрачен Натурален".split(" ").concat("Слонова кост");
 const materials="Стъкло Метал Дърво Бамбук MDF Керамика Порцелан Пластмаса Памук Полиестер Жакард Кадифе Лен Ратан Юта Силикон".split(" ").concat("Неръждаема стомана","Мангово дърво");
+// Manufacturer specifications checked 2026-12-30. Bind to the exact variant and BG schema.
+// Never use a similar model or a shared product title as an identity key.
+const specifications:Record<string,{sku:string;category:string;url:string;fields:Record<number,string>}>={
+ "3560238560235":{"sku":"116052","category":"1565","url":"https://www.atmosphera.com/fr/p/vase-cylindre-verre-176.html","fields":{"5401":"Прозрачен","6372":"Стъкло"}},
+ "3560238939093":{"sku":"138908","category":"1525","url":"https://www.5five.com/fr/p/etagere-4-cases-effet-chene-naturel-376.html","fields":{"6372":"ПДЧ"}},
+ "3560231537647":{"sku":"181271","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-cases-avec-portes-effet-chene-naturel-357.html","fields":{"6372":"ПДЧ"}},
+ "3560231627867":{"sku":"181324","category":"1533","url":"https://www.5five.com/fr/p/caisson-6-tiroirs-effet-bois-naturel-2471.html","fields":{"6372":"ПДЧ"}},
+ "3560231553562":{"sku":"185858","category":"343","url":"https://www.atmosphera.com/fr/p/pele-mele--mia--15559.html","fields":{"5401":"Бежов","6113":"За стена"}},
+ "3560232569791":{"sku":"189564","category":"3596","url":"https://www.5five.com/fr/p/bocal-verre-couvercle-contour-acier-2l-3001.html","fields":{"5704":"Буркан","6372":"Стъкло"}},
+ "3560233011428":{"sku":"190053","category":"3633","url":"https://www.5five.com/fr/p/planche-a-decouper-l-40-cm-4777.html","fields":{"6372":"Дърво"}},
+ "3560231058722":{"sku":"190268","category":"3615","url":"https://www.5five.com/fr/p/range-couverts-48-5x34x6-cm-beige-5185.html","fields":{"5704":"Тава за прибори","6372":"Полипропилен"}},
+ "3560232560231":{"sku":"193219","category":"1549","url":"https://www.atmosphera.com/fr/p/toile--tida--61542.html","fields":{"6113":"С рамка"}},
+ "3560232679292":{"sku":"193517","category":"1525","url":"https://www.5five.com/fr/p/etagere-2-cases-1-porte-effet-chene-naturel-3367.html","fields":{"6372":"ПДЧ"}},
+ "3560232954351":{"sku":"193586","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-niveaux-metal-et-bois-beige-4253.html","fields":{"6372":"Стомана"}},
+ "3560233546890":{"sku":"193645","category":"1538","url":"https://www.5five.com/fr/p/table-pliante-renforcee-beige-4609.html","fields":{"7037":"Стомана"}},
+ "3560233547019":{"sku":"193651","category":"1525","url":"https://www.5five.com/fr/p/etagere-3-cases-effet-bois-et-noir-4264.html","fields":{"6372":"ПДЧ"}},
+ "3560233547033":{"sku":"193652","category":"1525","url":"https://www.5five.com/fr/p/etagere-6-cases-effet-bois-et-noir-4265.html","fields":{"6372":"ПДЧ"}},
+ "3560232572876":{"sku":"193931","category":"3426","url":"https://www.atmosphera.com/fr/p/set-de-3-cagettes-enfant--jungle--61378.html","fields":{"6372":"MDF"}},
+ "3560232635809":{"sku":"195079","category":"3426","url":"https://www.atmosphera.com/fr/p/panier-a-suspendre--cora--64973.html","fields":{"6372":"Слама","10714":"Кошница за съхранение"}},
+ "3560232852152":{"sku":"197857","category":"1533","url":"https://www.atmosphera.com/fr/p/chiffonnier--mohea--106998.html","fields":{"6372":"MDF","6779":"113 cm","6780":"45 cm","6862":"39 cm"}},
+ "3560232959943":{"sku":"203587","category":"3493","url":"https://www.atmosphera.com/fr/p/miroir-rond--kim--87890.html","fields":{"6160":"С рамка","8163":"Стъкло"}},
+ "3560232963599":{"sku":"205674","category":"1549","url":"https://www.atmosphera.com/fr/p/toile-imprimee-encadree--elin--88126.html","fields":{"6113":"С рамка"}},
+ "3560238616949":{"sku":"206069","category":"1533","url":"https://www.atmosphera.com/en/p/buffet-2-doors-1-shelf--wany--100212.html","fields":{"6779":"85 cm","6780":"80 cm","6862":"40 cm"}},
+ "3560238619155":{"sku":"206074","category":"1540","url":"https://www.atmosphera.com/fr/p/console--anaya--97957.html","fields":{"6372":"MDF"}},
+ "3560233537737":{"sku":"206764","category":"1652","url":"https://www.5five.com/fr/p/poubelle-pedale-45-l-gris-4897.html","fields":{"6779":"70 cm","8071":"Педал"}},
+ "3560233588852":{"sku":"210302","category":"3510","url":"https://www.atmosphera.com/fr/p/suspension--adelia--97976.html","fields":{"7551":"Стомана","7961":"E27"}},
+ "3560231101138":{"sku":"210453","category":"1549","url":"https://www.atmosphera.com/en/p/3d-canvas--ziad--100523.html","fields":{"6113":"С рамка","6516":"3D"}},
+ "3560231101237":{"sku":"210457","category":"1549","url":"https://www.atmosphera.com/fr/p/toile-3d--catalina--98352.html","fields":{"6113":"С рамка","6516":"3D"}},
+ "3560231101640":{"sku":"210474","category":"1549","url":"https://www.atmosphera.com/fr/p/toile-3d--kailani--98020.html","fields":{"6113":"С рамка","6516":"3D"}},
+ "3560231046668":{"sku":"212808","category":"1533","url":"https://www.5five.com/fr/p/commode-6-tiroirs-effet-bois-5467.html","fields":{"6372":"ПДЧ"}},
+ "3560231046767":{"sku":"212813","category":"1538","url":"https://www.5five.com/fr/p/table-4-places-blanc-5342.html","fields":{"6780":"80 cm","7037":"ПДЧ"}},
+ "3560231064129":{"sku":"212859","category":"1525","url":"https://www.5five.com/fr/p/desserte-49-6x15x78-cm-marron-5493.html","fields":{"6372":"ПДЧ"}},
+ "3560231126865":{"sku":"212878","category":"1540","url":"https://www.5five.com/fr/p/console-2-tiroirs-noir-5495.html","fields":{"6779":"80 cm","6780":"30 cm"}},
+ "3560231016975":{"sku":"212951","category":"3493","url":"https://www.atmosphera.com/fr/p/miroir-mural--brooke--98744.html","fields":{"8163":"Стъкло"}},
+ "3560231055585":{"sku":"213042","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--rikaya--107261.html","fields":{"7037":"Дърво"}},
+ "3560231145217":{"sku":"213072","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--saddle--107279.html","fields":{"7037":"Магнезиев оксид"}},
+ "3560231145279":{"sku":"213074","category":"1538","url":"https://www.atmosphera.com/fr/p/table-d-appoint--narlon--107281.html","fields":{"7037":"Магнезиев оксид"}},
+ "3560231023324":{"sku":"213711","category":"3510","url":"https://www.atmosphera.com/fr/p/suspension--adelia--107303.html","fields":{"7961":"E27"}},
+ "3560231023492":{"sku":"213718","category":"3510","url":"https://www.atmosphera.com/en/p/pendant-light--alara--110610.html","fields":{"7961":"E27"}},
+ "3560231023799":{"sku":"213727","category":"3513","url":"https://www.atmosphera.com/en/p/floor-lamp--alitha--110170.html","fields":{"6779":"100 cm","7551":"Керамика","7961":"E27"}},
+ "3560231049980":{"sku":"214076","category":"1565","url":"https://www.atmosphera.com/fr/p/vase--della--107491.html","fields":{"5401":"Многоцветен","6372":"Доломит"}},
+ "3560231153175":{"sku":"214117","category":"3499","url":"https://www.atmosphera.com/en/p/artificial-potted-plant--lora--109650.html","fields":{"5464":"Интериор"}},
+ "3560231132422":{"sku":"214224","category":"4324","url":"https://www.atmosphera.com/fr/p/pouf--jaiko--107558.html","fields":{"6372":"MDF","6779":"38 cm","6862":"32 cm"}},
+ "3560231149963":{"sku":"215573","category":"1549","url":"https://www.atmosphera.com/fr/p/toile-3d--rosita--108055.html","fields":{"6113":"С рамка","6516":"3D"}},
+ "3560231184186":{"sku":"218908","category":"3499","url":"https://www.atmosphera.com/fr/p/fleur-artificielle--nyero--113954.html","fields":{"5464":"Интериор","6160":"Цвете"}},
+ "3560231306410":{"sku":"219678","category":"3493","url":"https://www.atmosphera.com/fr/p/miroir--alice--114640.html","fields":{"6160":"С рамка","7219":"За стена","8163":"Стъкло"}},
+ "3560231297718":{"sku":"221064","category":"1538","url":"https://www.5five.com/fr/p/table-basse-1-tiroir-1-porte-90x50-cm-blanc-6107.html","fields":{"6780":"50 cm","6862":"90 cm"}},
+ "3560231201005":{"sku":"221629","category":"3514","url":"https://www.atmosphera.com/fr/p/lampe--malya--114104.html","fields":{"7961":"E14"}},
+ "3560231191603":{"sku":"138005U","category":"3743","url":"https://www.5five.com/fr/p/abattant-wc-rose-blush-5775.html","fields":{"5704":"Капак за тоалетна чиния"}},
+ "3560231191665":{"sku":"138005X","category":"3743","url":"https://www.5five.com/fr/p/abattant-wc-bleu-5776.html","fields":{"5704":"Капак за тоалетна чиния"}},
+ "3560231191627":{"sku":"138005W","category":"3743","url":"https://www.5five.com/fr/p/abattant-wc-vert-celadon-5766.html","fields":{"5704":"Капак за тоалетна чиния"}},
+ "3560231191580":{"sku":"138005V","category":"3743","url":"https://www.5five.com/fr/p/abattant-wc-ficus-5795.html","fields":{"5704":"Капак за тоалетна чиния"}},
+ "3560232618253":{"sku":"138005O","category":"3743","url":"https://www.5five.com/fr/p/abattant-wc-bois-taupe-3101.html","fields":{"5704":"Капак за тоалетна чиния"}},
+ "3560231159214":{"sku":"214787C","category":"2086","url":"https://www.5five.com/fr/p/porte-brosse-a-dents-vert-celadon-5616.html","fields":{"6372":"Доломит"}},
+ "3560231159276":{"sku":"214788C","category":"2086","url":"https://www.5five.com/fr/p/porte-savon-vert-celadon-5617.html","fields":{"6372":"Доломит"}},
+ "3560231159450":{"sku":"214790C","category":"2086","url":"https://www.5five.com/fr/p/distributeur-a-savon-400-ml-vert-celadon-5450.html","fields":{"6372":"Доломит"}},
+ "3560231019730":{"sku":"213331A","category":"2086","url":"https://www.5five.com/fr/p/distributeur-de-savon-300-ml-ambre-5079.html","fields":{"6372":"Стъкло"}},
+ "3560233534972":{"sku":"206702E","category":"1652","url":"https://www.5five.com/fr/p/poubelle-metal-30l-vert-4546.html","fields":{"6779":"63 cm","8071":"Педал"}},
+ "3560231044275":{"sku":"212746B","category":"2555","url":"https://www.5five.com/fr/p/lot-de-4-boites-de-rangement-l-25-30-35-40-cm-multicolore-5390.html","fields":{"6160":"С капак"}},
+ "3560233538017":{"sku":"205859B","category":"2555","url":"https://www.atmosphera.com/fr/p/cagette-pliante--arry--91968.html","fields":{"6160":"Отворена"}},
+ "3560231129095":{"sku":"212878A","category":"1540","url":"https://www.5five.com/fr/p/console-2-tiroirs-argile-5474.html","fields":{"6779":"80 cm","6780":"30 cm"}},
+ "3560232980336":{"sku":"197856A","category":"1533","url":"https://www.atmosphera.com/fr/p/commode--mohea--87635.html","fields":{"6779":"81 cm","6780":"72 cm","6862":"39 cm"}},
+ "3560231118044":{"sku":"212567A","category":"1585","url":"https://www.atmosphera.com/it/p/plaid-in-flanella-effetto-sherpa--lyno--103050.html","fields":{"6372":"Полиестер"}},
+ "3560234532960":{"sku":"156047D","category":"1585","url":"https://www.atmosphera.com/fr/p/plaid-flanelle-5199.html","fields":{"6372":"Полиестер"}},
+ "3560233513458":{"sku":"103859V","category":"1589","url":"https://www.atmosphera.com/fr/p/rideau-occultant--odelie--92312.html","fields":{"5584":"Халки","6372":"Полиестер"}},
+ "3560232807633":{"sku":"146280C","category":"1589","url":"https://www.atmosphera.com/es/p/cortina-translucida--moly--84977.html","fields":{"5584":"Халки","6372":"Полиестер"}},
+ "3560231251888":{"sku":"219410A","category":"3241","url":"https://www.atmosphera.com/es/p/sillon-infantil--zafa--116137.html","fields":{"5401":"Зелен","5704":"Фотьойл"}},
+ "3560231251895":{"sku":"219410B","category":"3241","url":"https://www.atmosphera.com/fr/p/fauteuil-enfant--zafa--114035.html","fields":{"5401":"Кафяв","5704":"Фотьойл"}},
+ "3560239688457":{"sku":"158471A","category":"3241","url":"https://www.atmosphera.com/en/p/round-children-s-bookshelf-41531.html","fields":{"5704":"Библиотека"}},
+ "3560233573445":{"sku":"205840C","category":"3241","url":"https://www.atmosphera.com/fr/p/chaise-enfant--baya--91795.html","fields":{"6372":"Пластмаса / дърво"}},
+ "3560231248253":{"sku":"214273A","category":"4324","url":"https://www.atmosphera.com/en/p/preparation-pouf--fink--117715.html","fields":{"6372":"MDF","6779":"38 cm","6862":"38 cm"}},
+ "3560231081430":{"sku":"207355A","category":"4324","url":"https://www.atmosphera.com/en/p/pouf--jin--100378.html","fields":{"6779":"38 cm","6862":"38 cm"}},
+ "3560231132446":{"sku":"214231A","category":"4324","url":"https://www.atmosphera.com/fr/p/pouf--delor--107567.html","fields":{"6779":"40 cm","6862":"36 cm"}},
+ "3560231081775":{"sku":"207372A","category":"4324","url":"https://www.atmosphera.com/fr/p/tabouret--spolo--98157.html","fields":{"6779":"38 cm","6862":"39 cm"}},
+ "3560231105778":{"sku":"207372B","category":"4324","url":"https://www.atmosphera.com/fr/p/tabouret--spolo--97878.html","fields":{"6779":"38 cm","6862":"39 cm"}},
+ "3560238621271":{"sku":"195896F","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin--lili--97740.html","fields":{"5704":"Декоративна възглавница","6372":"Памук"}},
+ "3560233534958":{"sku":"206702D","category":"1652","url":"https://www.5five.com/fr/p/poubelle-metal-30l-argile-4545.html","fields":{"6779":"63 cm","8071":"Педал"}},
+ "3560232997631":{"sku":"205840A","category":"3241","url":"https://www.atmosphera.com/fr/p/chaise-enfant--baya--91796.html","fields":{"6372":"Пластмаса / дърво"}},
+ "3560234498303":{"sku":"146347D","category":"1589","url":"https://www.atmosphera.com/fr/p/rideau-isolant--tim--9470.html","fields":{"5584":"Халки","6372":"Полиестер"}},
+ "3560239510017":{"sku":"131511B","category":"1589","url":"https://www.atmosphera.com/fr/p/rideau-isolant-1233.html","fields":{"5584":"Халки","6372":"Полиестер"}},
+ "3560232692314":{"sku":"195896B","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin-rectangulaire--lili--64676.html","fields":{"5704":"Декоративна възглавница","6372":"Памук"}},
+ "3560231094348":{"sku":"156048S","category":"1585","url":"https://www.atmosphera.com/fr/p/plaid-flanelle--ollis--97637.html","fields":{"6372":"Полиестер"}},
+ "3560231147709":{"sku":"214251A","category":"4324","url":"https://www.atmosphera.com/it/p/pouf--olma--113069.html","fields":{"6372":"MDF","6779":"38 cm","6862":"38 cm"}},
+ "3560231081713":{"sku":"207369A","category":"4324","url":"https://www.atmosphera.com/it/p/pouf--sylia--102643.html","fields":{"6862":"38 cm"}},
+ "3560239226291":{"sku":"121304B","category":"3493","url":"https://www.atmosphera.com/fr/p/miroir--adele--831.html","fields":{"8163":"Стъкло"}},
+ "3560233526243":{"sku":"206460E","category":"343","url":"https://www.atmosphera.com/fr/p/cadre-photo--manu--91955.html","fields":{"5401":"Златист","6113":"За стена","6372":"MDF"}},
+ "3560238635919":{"sku":"174004D","category":"3417","url":"https://www.atmosphera.com/fr/p/lampe-a-poser-enfant-secteur--toxey--97642.html","fields":{"6940":"Нощно шкафче"}},
+ "3560238597439":{"sku":"193556D","category":"2997","url":"https://www.5five.com/fr/p/chaise-taupe-4820.html","fields":{"6876":"54.5 cm","7094":"Полипропилен"}},
+ "3560233017789":{"sku":"204947A","category":"2086","url":"https://www.5five.com/fr/p/distributeur-de-savon-gris-4615.html","fields":{"6372":"Стъкло"}},
+ "3560231650520":{"sku":"184913C","category":"2997","url":"https://www.atmosphera.com/en/p/armchair--celeste--53099.html","fields":{"6876":"54 cm","7094":"Стомана"}},
+ "3560231079369":{"sku":"212431A","category":"1566","url":"https://www.atmosphera.com/fr/p/coussin--floe--98634.html","fields":{"6372":"Полиестер"}}
+};
 export function attributes(category:string,p:Product,description:string,schemas:Schemas={}):Result{
  if(!Object.prototype.hasOwnProperty.call(categoryLabels,category))throw Error("category");
  const facts=new Map<string,Set<string>>();
@@ -166,10 +258,30 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1566"&&collect("цвят").some(s=>norm(s)==="бежов лен")&&collect("цвят").some(s=>norm(s)==="бежов")){
   const colors=facts.get("цвят");if(colors)for(const s of colors)if(norm(s)==="бежов лен")colors.delete(s);
  }
+ const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
+ const verified=record&&record.sku===p.sku&&record.category===category?record:undefined;
+
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
  const fields=(schema?.fields||[]).map(({id,name,values})=>{
   const candidates=new Set(Array.from(facts.get(fieldKey(name))||[],norm));
+  const official=verified?.fields[id];
+  if(official) {
+   // A texture, trade name or generic class may refer to a more specific material.
+   // Preserve conflicts and every original Shopify fact for manual inspection.
+   const equivalents:Record<string,string[]>={
+    "ПДЧ":["агломерат e1","пдч e1"],
+    "Доломит":["керамика"],
+    "Бежов":["бежов (натурал)"],"Златист":["златна"],
+    "Полиестер":["фланел и шерпа","фланел"],
+    "MDF":["mdf, fsc сертифицирани материали","mdf с текстилна тапицерия"],
+    "Стъкло":["издръжливо стъкло, лесно за почистване"],
+    "Стомана":["метал"],
+   };
+   for(const v of equivalents[official]||[])candidates.delete(v);
+   if(verified?.sku==="193931")candidates.delete("дърво");
+   candidates.add(norm(official));
+  }
   if(!candidates.size&&fieldKey(name)==="тип продукт"){
    const prefix=norm(parts[0]);
    const options=values.filter(x=>prefix===norm(x)||prefix.startsWith(norm(x)+" "));
@@ -238,7 +350,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
   const value=normalized.size===1&&exact.length===1?exact[0]:"";
   return {id,name,value,selected:value?[value]:[]};
  });
- return {source:schema&&!schema.allowed?"Без достъп":source,fields,
+ return {manufacturer:verified?.url,source:schema&&!schema.allowed?"Без достъп":source,fields,
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),
   ready:!!schema?.allowed&&fields.length>0&&fields.every(f=>!!f.value)};
 }
