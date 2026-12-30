@@ -1,4 +1,4 @@
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import { get, list, put } from "@vercel/blob";
 import { recordKey, validEntry, type Entry } from "@/lib/socialLibrary";
 
 export const runtime = "nodejs";
@@ -7,13 +7,27 @@ const json = (body: object, status = 200) => Response.json(body, {status, header
 const conflict = () => json({error:"Има по-нов запис. Копирайте текста и презаредете библиотеката."},409);
 const unavailable = () => json({error:"Няма достъп до частното хранилище. Локалните материали са запазени."},503);
 
+// Immutable revisions: simultaneous writers target the same next key, never overwrite.
+const prefix = path.replace(".json", "/");
+function revision(n:number) { return prefix + String(n).padStart(10,"0") + ".json"; }
 async function read() {
-  const file = await get(path,{access:"private",useCache:false});
-  if (!file) return {version:"", entries:[] as Entry[]};
+  let cursor:string|undefined;
+  let latest = 0;
+  do {
+    const page = await list({prefix,cursor,limit:1000});
+    for (const blob of page.blobs) {
+      const key = blob.pathname.slice(prefix.length);
+      if (/^[0-9]{10}[.]json$/.test(key)) latest = Math.max(latest, Number(key.slice(0,10)));
+    }
+    cursor = page.cursor;
+  } while (cursor);
+  const file = await get(latest ? revision(latest) : path,{access:"private",useCache:false});
+  if (!file && !latest) return {version:"0", entries:[] as Entry[]};
+  if (!file) throw Error("Revision missing");
   if (file.statusCode !== 200) throw Error("Read failed");
   const entries: Entry[] = await new Response(file.stream).json();
   if (!Array.isArray(entries) || !entries.every(validEntry)) throw Error("Invalid records");
-  return {version:file.blob.etag,entries};
+  return {version:String(latest),entries};
 }
 
 export async function GET() {
@@ -37,8 +51,12 @@ export async function POST(req: Request) {
     entries.unshift(entry);
     const data = JSON.stringify(entries);
     if (Buffer.byteLength(data) > 3500000) return json({error:"Библиотеката достигна лимита за пилотния период."},413);
-    const result = await put(path,data,{access:"private",addRandomSuffix:false,
-      contentType:"application/json",allowOverwrite:!!version,...(version ? {ifMatch:version} : {})});
-    return json({version:result.etag,entries});
-  } catch (e) { return e instanceof BlobPreconditionFailedError ? conflict() : unavailable(); }
+    const next = Number(version)+1;
+    await put(revision(next),data,{access:"private",addRandomSuffix:false,
+      contentType:"application/json",allowOverwrite:false});
+    return json({version:String(next),entries});
+  } catch {
+    const current = await read().catch(()=>null);
+    return current && current.version !== body.version ? conflict() : unavailable();
+  }
 }
