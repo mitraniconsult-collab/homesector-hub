@@ -37,7 +37,8 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    const dryer=category==="1658",mirror=category==="3493",pillow=category==="1566";
    const option=variantLabel(v);
    const desc=descriptionFor(v).replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ");
-   let capacity="";
+   let capacity="",reviewReason="";
+   try{
    if(dryer){
     const meters=v.title.match(/\b(\d{1,3})\s+[mм](?=,|$|\s)/i)?.[1];
     if(!meters||!desc.includes(meters+" м"))throw Error("capacity");
@@ -55,15 +56,22 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
     if(!explicitSize&&values.some(n=>!numbers.includes(n))||["215582","215524","213854"].includes(v.sku))throw Error("dimensions");
     capacity=values.join(" × ")+" см";
    }
+   }catch(error){
+    const reason=error instanceof Error?error.message:"";
+    // These are descriptive checks only. Preserve the actual title and option in XML.
+    if(!(draftOnly||pending?.some(item=>item.ean===ean&&"reviewReason" in item&&item.reviewReason===reason))||!["dimensions","assortment","capacity"].includes(reason)||["215582","215524","213854"].includes(v.sku)||/козметичн|увеличителн|^калъфка|пълнеж за възглавница/i.test(v.title))throw error;
+    reviewReason=reason;
+   }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const original=pending?.find(x=>x.ean===ean);
    const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
    try{listings(known,data.rows,[b])}catch(e){return {ean,details,error:e instanceof Error?e.message:"invalid"}}
    if(!pending&&details.source==="Без достъп")return {ean,details,error:"access"};
    if(!pending&&!draftOnly&&!details.ready)return {ean,details,error:details.source==="Липсва схема"?"schema":"attributes"};
-   return {ean,b,capacity,details};
+   return {ean,b,capacity,details,reviewReason};
   }catch(e){return {ean,error:e instanceof Error?e.message:"invalid"}}
  });
  const items=entries.flatMap(x=>x.b?[x.b]:[]);

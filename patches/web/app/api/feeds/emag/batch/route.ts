@@ -18,7 +18,7 @@ export async function POST(req:Request){
   const q=await read<Batch>("listing-queue");
   if(!q?.until||q.created!==finish)return out({error:"Няма съвпадаща партида."},409);
   const x=await inspect(q.items.map(b=>b.ean),q.items,true);
-  return out({rows:x.entries.map((e,i)=>({ean:e.ean,id:q.items[i].id,title:q.items[i].phrase,category:q.items[i].category,details:e.details,error:e.error}))});
+  return out({rows:x.entries.map((e,i)=>({ean:e.ean,id:q.items[i].id,title:q.items[i].phrase,category:q.items[i].category,details:e.details,error:e.error||e.reviewReason}))});
  }
  if(action==="catalog"){
   const s=await discover();
@@ -34,7 +34,7 @@ export async function POST(req:Request){
     if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
     if(e.b?.option)options.set(e.ean,e.b.option);
-    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready?"ok":"deferred"):"changed"):e.error||"invalid");
+    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
   return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),details:info.get(x.ean)}))});
