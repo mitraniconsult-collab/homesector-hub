@@ -83,9 +83,14 @@ export function attributes(category:string,p:Product,description:string,schemas:
  for(const [key,re,val] of types[category]||[])if(re.test(head)&&!(schemas[category]?.fields||[]).some(f=>fieldKey(f.name)===fieldKey(key)&&f.values.some(x=>head.startsWith(norm(x)+" ")&&norm(x)!==norm(val))))add(key,val);
  if(category==="1569"){
   if(/^(?:чаени )?свещи? без аромат(?: |,|$)/u.test(head)&&!facts.has("аромат")&&!/ароматизирана|с аромат на/u.test(body))add("Парфюм","Без аромат");
-  if(/^ароматна свещ /u.test(head)&&!facts.has("аромат")&&!/без (?:мирис|аромат|парфюм)/u.test(body))add("Парфюм","Ароматизиран");
+  if(/^ароматна свещ /u.test(head)&&!/(?:без (?:мирис|аромат|парфюм)|unscented)/u.test(body+" "+collect("аромат").join(" ").toLowerCase())){
+   const scents:Record<string,string>={"jasmine":"Жасмин","rose":"Рози","vanilla":"Ванилия","ванилия (гурме)":"Ванилия","tonka bean":"Зърна тонка","амбър":"Амбър","нероли":"Нероли"};
+   const raw=collect("аромат");
+   const scent=raw.length===1?scents[norm(raw[0])]:"";
+   add("Парфюм",scent||"Ароматизиран");
+  }
  }
- if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
+ if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|домашната декорация|на дневната|на етажерка или на бюро|над мебелите|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
  if(category==="1550"&&/кварцов механизъм|кварцов часовник/u.test(all))add("Механизъм","Кварц");
  if(category==="1525"){
   put("Брой рафтове","нива","брой нива");
@@ -121,6 +126,9 @@ export function attributes(category:string,p:Product,description:string,schemas:
   const labeled=d.match(/^д\.?\s*(\d+(?:\.\d+)?)\s*x\s*ш\.?\s*(\d+(?:\.\d+)?)\s*x\s*в\.?\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/u)||d.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(?:см|cm)\s*\(д\s*x\s*ш\s*x\s*в\)$/u);
   if(labeled){add("Дължина",labeled[1]+" cm");add("Ширина",labeled[2]+" cm");add("Височина",labeled[3]+" cm")}
   const height=d.match(/(?:^|x)\s*в(?:исочина|\.)?\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/u);
+  const reverse=d.match(/^ш\.?\s*(\d+(?:\.\d+)?)\s*x\s*д\.?\s*(\d+(?:\.\d+)?)\s*x\s*в\.?\s*(\d+(?:\.\d+)?)\s*(?:см|cm)$/u)||d.match(/^(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*x\s*(\d+(?:\.\d+)?)\s*(?:см|cm)\s*\(ш\s*x\s*д\s*x\s*в\)$/u);
+  if(reverse){add("Дължина",reverse[2]+" cm");add("Ширина",reverse[1]+" cm");add("Височина",reverse[3]+" cm")}
+  for(const a of d.matchAll(/(дължина|ширина|височина)\s*(\d+(?:\.\d+)?)\s*(см|cm)/gu))add(a[1],a[2]+" cm");
   if(height)add("Височина",height[1]+" cm");
  }
  if(["3510","3514","3513","366"].includes(category)){
@@ -128,6 +136,36 @@ export function attributes(category:string,p:Product,description:string,schemas:
   put("Материал тяло","материал на тялото","материал на корпуса");
  }
  if(category==="2555"&&/с капак(?: |,|$)/u.test(head))add("Тип","С капак");
+ if(category==="3517")for(const value of collect("степен на защита","ip защита"))if(/^ip\s*\d{2}$/i.test(value))add("Защитен клас",value.replace(/\s/g,""));
+ if(category==="2555"&&/^кутия с \d+ чекмеджета/u.test(head))add("Тип","С чекмеджета");
+ if(category==="1567"&&/^декоративна кутия-книга/u.test(head))add("Тип продукт","Кутия");
+ if(category==="1567"&&/^декоративен кактус /u.test(head))add("Тип продукт","Декоративни предмети");
+ if(category==="1572"&&/^дифузер /u.test(head)&&/с ароматни пръчици|с (?:\d+ )?(?:бамбукови |ратанови )?пръчици/u.test(body))add("Тип","Пръчици");
+ if(category==="1597"&&/покривка за маса/u.test(head)){
+  add("Тип продукт","Покривка");
+  if(/диаметър \d+ см/u.test(body))add("Форма","Кръгла");
+  put("Материал","състав");
+ }
+ if(category==="3417"&&/върху нощно шкафче|за нощно шкафче/u.test(body))add("Предназначен за","Нощно шкафче");
+ if(category==="3510"){
+  if(/метална(?:та)? конструкция|метално тяло/u.test(body)||/^пендел .*, (?:златист )?метал$/u.test(head))add("Материал тяло","Метал");
+ }
+ if(category==="1538"){
+  if(/стоманена конструкция|стоманени крака/u.test(body))add("Материал конструкция","Стомана");
+  if(/метални крака|метална конструкция/u.test(body))add("Материал конструкция","Метал");
+  if(/дъбова конструкция/u.test(body))add("Материал конструкция","Дърво");
+  if(/маса [^.]{1,60}от mdf със защитен лак/u.test(body)&&!/(?:крака|основа) от /u.test(body))add("Материал конструкция","MDF");
+ }
+ if(category==="3426"&&/изработен от здрав полиестер|текстил от полиестер/u.test(body))add("Материал","Полиестер");
+ if(category==="2086"&&/металната конструкция/u.test(body))add("Материал","Метал");
+ if(category==="1692"||category==="1585"){
+  if(/100\s*%\s*(?:естествен |релефен )?памук/u.test(body)&&!/полиестер|микрофибър/u.test(body))add("Материал","Памук");
+ }
+ if(category==="1584"&&collect("състав").some(s=>/^полиестер, с ефект /iu.test(s)))add("Материал","Полиестер");
+ if(category==="1584")put("Материал","състав");
+ if(category==="1566"&&collect("цвят").some(s=>norm(s)==="бежов лен")&&collect("цвят").some(s=>norm(s)==="бежов")){
+  const colors=facts.get("цвят");if(colors)for(const s of colors)if(norm(s)==="бежов лен")colors.delete(s);
+ }
  const schema=schemas[category]||local[category];
  const source=schemas[category]?"API":schema?"Редактор":"Липсва схема";
  const fields=(schema?.fields||[]).map(({id,name,values})=>{
@@ -179,6 +217,8 @@ export function attributes(category:string,p:Product,description:string,schemas:
    if([6372,7037,7094,7551].includes(id)){
     if(/^(?:mdf|мдф)(?:[ _-]?e1)?$/u.test(key))return "mdf";
     if(/^(?:полипропилен \(pp\)|pp \(полипропилен\))$/u.test(key))return "полипропилен";
+    if(/^100\s*%\s*памук(?:, \d+ нишки\/см²)?$/u.test(key))return "памук";
+    if(key==="мдф (агломерат клас e1)"||key==="mdf, fsc сертифицирани")return "mdf";
     if(key==="метал (стомана)")return "стомана";
     if(key==="полиестер (bouclette)")return "полиестер";
     if(key==="акация"&&!values.some(v=>norm(v)==="акация"))return "дърво";
