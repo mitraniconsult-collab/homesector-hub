@@ -110,4 +110,4 @@ export const week=[
     "day": ""
   }
 ];
-export type Scan={sku:string; match:boolean; photos:string[]; videos:string[]; available:boolean|null};
+export type Scan={source:string;sku:string; match:boolean; photos:string[]; videos:string[]; available:boolean|null};
