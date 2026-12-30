@@ -16,10 +16,10 @@ class DraftResult(BaseModel):
     id: str = Field(pattern=r'^[0-9a-f]{32}$')
     order_ref: str = Field(pattern=r'^TEST-[A-Z0-9]{1,24}$')
     purpose: Purpose
-    status: Literal['draft']
+    status: Literal['draft','reviewed','dismissed']
     expires_at: int
     dialed: Literal[False]
-    requires_review: Literal[True]
+    requires_review: bool
     environment: Literal['simulation']
 
 
@@ -63,7 +63,7 @@ def build_server():
         except (httpx.HTTPError, ValueError):
             raise RuntimeError('Synthetic draft API unavailable; call not placed') from None
         try:
-            if data.get('dialed') is not False or data.get('requires_review') is not True:
+            if data.get('dialed') is not False or data.get('requires_review') is not (data.get('status') == 'draft'):
                 raise ValueError('Invalid draft flags')
             return DraftResult.model_validate(data)
         except (ValidationError, ValueError, AttributeError):
