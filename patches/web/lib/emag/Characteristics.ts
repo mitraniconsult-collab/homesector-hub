@@ -1,3 +1,5 @@
+import {verified16} from "./Verified16";
+import {verified15} from "./Verified15";
 import {verified13} from "./Verified13";
 import {verified14} from "./Verified14";
 import {verified11} from "./Verified11";
@@ -580,7 +582,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  const supplier=p.ean&&/^\d+$/.test(p.ean)?(
    verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??
    verified8[p.ean]??verified9[p.ean]??verified10[p.ean]??verified11[p.ean]??
-   verified12[p.ean]??verified13[p.ean]??verified14[p.ean]):undefined;
+   verified12[p.ean]??verified13[p.ean]??verified14[p.ean]??verified15[p.ean]??verified16[p.ean]):undefined;
  const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
@@ -746,6 +748,8 @@ export function attributes(category:string,p:Product,description:string,schemas:
      "3426/6372/Полиестер":["полиестер (букле)","полиестер (буклен)"],
      "2086/6372/Дърво":["букова дървесина (hetre)"],
      "2086/6372/Стъкло":["издръжливо стъкло, лесно за почистване и поддръжка."],
+     "1540/6372/Дърво":["масивна акация","масив манго","мангово дърво"],
+     "1540/6372/MDF":["mdf e1 с лакирано покритие висок гланц"],
      "343/6372/Дърво":["дърво манго (manguier)"],
      "4324/6372/Бамбук":["сертифициран fsc бамбук"],
      "3426/6372/Растителни влакна":["тръстика"],
