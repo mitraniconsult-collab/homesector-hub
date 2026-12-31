@@ -645,6 +645,17 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(selected.every(Boolean)&&new Set(selected).size===2)return {id,name,value:selected.join(" / "),selected};
    }
   }
+  // Some Shopify "Тип" values name the object, not the closure or scent delivery system.
+  // Only ignore generic labels when explicit evidence resolves the eMAG dimension.
+  if(!official&&schema?.allowed&&candidates.size&&!/<details\b/iu.test(description)&&
+    (category==="2555"&&id===6160&&[...candidates].every(x=>/^(?:висока |ниска )?кутия за съхранение$/u.test(x))||
+     category==="1572"&&id===10714&&[...candidates].every(x=>/^(?:ароматен |ароматизиращ )?дифузер(?: с пръчици)?$/u.test(x)))&&
+     ![...candidates].some(x=>values.some(v=>norm(v)===x))){
+    const found=typesBG(category,id,name,p.title,clean,values);
+    if(found&&values.includes(found)&&((category==="2555"&&found==="С капак")||(category==="1572"&&found==="Пръчици"))){
+     candidates.clear();candidates.add(norm(found));
+    }
+  }
   if(!candidates.size&&!official&&schema?.allowed&&values.length&&!/<details\b/iu.test(description)){
    const suggested=furnitureBG(category,id,name,p.title,description,values)??typesBG(category,id,name,p.title,clean,values)??detailBG(category,id,name,p.title,clean,values);
    const height=category==="3514"&&id===6779?p.title.match(/,\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)\s*$/iu):null;

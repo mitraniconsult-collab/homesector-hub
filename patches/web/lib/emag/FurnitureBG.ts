@@ -12,7 +12,6 @@ export function furnitureAlias(category:string,id:number,name:string,raw:string,
  if(!family.has(category)||![6372,7037,7094].includes(id)||!key(name).startsWith("материал"))return;
  const v=key(raw);
  if(category==="1533"&&/^масивно (?:дърво манго|манго дърво)(?: с акрилова лакова покритие)?$/u.test(v))return pick(options,"Масивно дърво","Дърво");
- if(/^agglomere(?: e1)?$/u.test(v))return pick(options,"ПДЧ");
  if(/^(?:мдф|mdf)(?: e1)? с (?:high gloss лаково покритие|матово покритие|хартиен фурнир(?: в мраморен ефект|, полиуретаново покритие)?|покритие с ефект на травертин)$/u.test(v))return pick(options,"MDF");
  if(category==="1525"&&v==="pet")return pick(options,"PET","Пластмаса");
  if(category==="4324"&&v==="pu пяна")return pick(options,"Полиуретан");
@@ -28,7 +27,7 @@ export function furnitureAlias(category:string,id:number,name:string,raw:string,
 export function furnitureBG(category:string,id:number,name:string,title:string,description:string,options:string[]):string|undefined{
  if(!family.has(category)||!options.length||/<details\b/iu.test(description))return;
  const f=key(name),head=key(title);
- const lines=description.replace(/<\/(?:p|li|div|tr|h[1-6])>|<br[^>]*>/gi,"\n").replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ").split(/[\n|;•]/u).map(key).filter(Boolean);
+ const lines=description.replace(/<\/(?:p|li|div|tr|h[1-6])>|<br[^>]*>/gi,"\n").replace(/<[^>]*>/g," ").replace(/&nbsp;|\u00a0/g," ").split(/[\n|;•]/u).map(key).map(l=>l.replace(/^технически характеристики:\s*/u,"")).filter(Boolean);
  const body=lines.join(" "),both=head+" "+body;
  const one=(...terms:string[])=>pick(options,...terms);
  const kit=/комплект|сет от|според варианта|различни размери|различни модели/u.test(head);
@@ -119,12 +118,21 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
  if(kit||/според варианта|според модела|различни размери/u.test(body))return;
  if(category==="1525"&&f==="брой рафтове"){
   const counts=new Set([...both.matchAll(/(?:^|\s)([1-9]\d?) (?:рафта|рафтове)(?:[\s,.]|$)/gu)].map(m=>m[1]));
+  for(const l of lines){
+   const shelves=l.match(/^брой (?:полици|рафтове):\s*([1-9]\d?)$/u);
+   if(shelves)counts.add(shelves[1]);
+  }
+  if(/(?:^| )два просторни рафта с максимално натоварване/u.test(body)&&!/други рафт|още |врат[аи]|допълнител|регулируем|подвиж|отделения|нива|\d+ рафт/u.test(both))counts.add("2");
   if(counts.size===1&&!/допълнителн|подвижни рафт|регулируеми рафт|до \d+ рафта/u.test(body))return one([...counts][0]);
  }
  if((id===7037&&f==="материал конструкция")||(id===7094&&f==="материал корпус")||(id===6372&&f==="материал")){
   const result=new Set<string>();
   const add=(raw:string)=>result.add(key(furnitureAlias(category,id,name,raw,options)||raw));
   if(id!==6372){
+   if(category==="1538"&&id===7037&&!/различни варианти|вариант [а-я][: ]|или плот|не е с|без (?:здрава )?(?:стоманена|метална) основа|основа от |основа на /u.test(body)){
+    if(/(?:^| )стоманена основа(?: |,|$)/u.test(body)&&/материали: mdf, стомана(?: |$)/u.test(body))add("Стомана");
+    if(/(?:^| )здрава метална основа(?: |,|$)/u.test(body)&&/материали: (?:дървесни плоскости с хартиен фурнир|закалено стъкло), метал(?: |$)/u.test(body))add("Метал");
+   }
    for(const m of body.matchAll(/(?:^|\s)(алуминиев[аият]+|стоманен[аият]+|металн[аият]+|дървен[аият]+) (?:рамка|конструкция|структура|корпус)(?:[\s.,]|$)/gu))add(m[1].startsWith("алуминиев")?"алуминий":m[1].startsWith("стоманен")?"стомана":m[1].startsWith("метал")?"метал":"дърво");
    for(const m of body.matchAll(/(?:^|\s)(?:материал на )?(?:рамка|структура|конструкция|корпус)(?:та|ът)?(?: от|:) (?:обработен )?(алуминий|стомана|метал|полипропилен|дърво|мдф|mdf)(?=$|[.,]| с покритие)/gu))add(m[1]);
    if(/стомана \(рамка\)/u.test(body))add("стомана");
@@ -134,7 +142,7 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
    for(const l of lines){
     const m=l.replace(/ тегло: .+$/u,"").match(/^материали?\s*:\s*(.+)$/u);
     if(!m)continue;
-    if(category==="1538"&&/^(?:меламин|керамика|травертин|масивно дърво манго)$/u.test(m[1])){add(m[1]);continue}
+    if(category==="1538"&&/^(?:меламин|керамика|травертин|масивно дърво манго)$/u.test(m[1])){add(m[1]==="масивно дърво манго"?"Масивно дърво":m[1]);continue}
     if(category==="3023"&&/^mdf, стомана \(дръжки\)(?: детайли:|$)/u.test(m[1])){add("MDF");continue}
     if(["1525","3023"].includes(category)&&/^(?:бамбук|pet|желязо)$/u.test(m[1])){add(m[1]);continue}
     if(!/^(?:алуминий|стомана|дърво|метал|тек|акация|хевея|полипропилен|борова дървесина|mdf|мдф|пдч|агломерат|масивно манго дърво|мангово дърво|дърво от манго)(?: |$)/u.test(m[1]))return;
@@ -142,6 +150,10 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
    }
   }
   if(result.size!==1)return;
+  if(category==="1538"){
+   const diameter=head.match(/ø\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)/u);
+   if(diameter&&[...body.matchAll(/(?:диаметър|ø)\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm|x|×)/gu)].some(m=>Number(m[1].replace(",","."))!==Number(diameter[1].replace(",","."))))return;
+  }
   const value=[...result][0];
   if(/(?:мдф|mdf)/u.test(both)&&/(?:пдч|агломерат|agglom)/u.test(both))return;
   return one(value);
@@ -191,6 +203,7 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
  }
  if(candidates.size!==1)return;
  const n=[...candidates][0];
+ if(category==="2997"&&id===6876&&/\d\s*[xх×]\s*\d/u.test(head)&&!head.replace(/,/g,".").split(/[^\d.]+/u).includes(String(n)))return;
  if(category==="3514"&&[...head.matchAll(/,\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)(?=,|$)/gu)].some(m=>Number(m[1].replace(",","."))!==n))return;
  if(!(n>0))return;
  return options.find(o=>{const m=key(o).match(/^(\d+(?:[.,]\d+)?)\s*(см|cm|мм|mm)$/u);return !!m&&Number(m[1].replace(",","."))/(["мм","mm"].includes(m[2])?10:1)===n});
