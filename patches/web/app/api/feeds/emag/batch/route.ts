@@ -3,6 +3,9 @@ import {hasMarginFloor} from "@/lib/emag/ListingRules";
 import {classify} from "@/lib/emag/Categories";
 import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=120;
+function sameStock(b:{handlingDays?:number;units:number},qty:number){
+ return qty===0?b.handlingDays===10&&(b.units===0||b.units===3):b.handlingDays===1&&b.units===qty;
+}
 const out=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
 // eMAG.bg feed 1752 confirmed a four-hour interval in its 23 Dec feed_start report.
 const nextWindow=(q:Batch|null)=>Math.max(q?.lastImport||0,Date.parse("2026-12-23T14:24:13Z"))+240*60000;
@@ -43,6 +46,7 @@ export async function POST(req:Request){
   const prices=new Map<string,number>();
   const checks=new Map<string,string>();
   const options=new Map<string,string>();
+  const units=new Map<string,number>();
   let schemas:import("@/lib/emag/Characteristics").Schemas={};
   if(candidates.length){
    const inspection=await inspect(candidates.map(v=>v.ean),undefined,true,false,true);
@@ -51,13 +55,14 @@ export async function POST(req:Request){
     if(e.details)info.set(e.ean,e.details);
     const row=candidates.find(x=>x.ean===e.ean);
     if(e.b&&hasMarginFloor(e.ean,e.b.variant))prices.set(e.ean,e.b.gross);
+    if(e.b)units.set(e.ean,e.b.units);
     if(e.b?.option)options.set(e.ean,e.b.option);
-    checks.set(e.ean,e.b?(row&&e.b.units===row.qty&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
+    checks.set(e.ean,e.b?(row&&sameStock(e.b,row.qty)&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
   return out({...s,schemas,page,pages,summary,categoryCounts,remaining:s.rows.length,
     newCount:newRows.length,holdCount:s.rows.filter(x=>x.match==="hold").length,backorders:s.rows.filter(x=>x.qty===0).length,
-    attachCount:s.rows.filter(x=>x.match==="attach").length,rows:rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
+    attachCount:s.rows.filter(x=>x.match==="attach").length,rows:rows.map(x=>({...x,units:units.get(x.ean),supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");
@@ -71,7 +76,7 @@ export async function POST(req:Request){
   if(selected.length!==codes.length)return out({error:"Променени кандидати. Опреснете каталога."},409);
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
   const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true);
-  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&b.units===v.qty&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
+  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&sameStock(b,v.qty)&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
   if(items.length!==selected.length)return out({error:"Промяна при повторната проверка. Опреснете каталога."},409);
   const latest=await read<Batch>("listing-queue");
   if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
@@ -110,7 +115,7 @@ export async function POST(req:Request){
  if(!["preview","queue"].includes(action)||!Array.isArray(codes)||codes.some(e=>typeof e!=="string"))return out({error:"EAN"},422);
  const x=await inspect(codes);
  if(action==="preview")return out({entries:x.entries});
- if(x.items.some(b=>b.handlingDays===12))return out({error:"Използвайте проверените по EAN чернови от каталога за поръчки при изчерпване."},409);
+ if(x.items.some(b=>b.handlingDays!==1))return out({error:"Използвайте проверените по EAN чернови от каталога за поръчки при изчерпване."},409);
  if(!x.xml||x.items.length!==codes.length||JSON.stringify(approved)!==JSON.stringify(x.items))return out({error:"Промяна в Shopify. Проверете отново."},409);
  if(x.current?.until)return out({error:"Предишната партида не е приключена."},409);
  if(cooling(x.current))return waitMessage();
@@ -120,3 +125,4 @@ export async function POST(req:Request){
  return out({count:q.items.length,until});
  }catch{return out({error:"Проверете EAN, повторенията и достъпа до Shopify."},422)}
 }
+
