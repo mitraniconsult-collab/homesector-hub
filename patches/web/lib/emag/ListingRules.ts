@@ -14,6 +14,7 @@ export const reviewed:Approval[]=[
 const escape=(x:string)=>x.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 // Feed 1752 only. Blank Shopify SKUs use their unique, verified EAN on these specific variants.
 const partByEAN:Record<string,string>={
+ "8692952160677": "45707450319115",
  "8433774744702": "44580068425995",
  "8430852876966": "45180578398475",
  "8433774747444": "44355240460555",
