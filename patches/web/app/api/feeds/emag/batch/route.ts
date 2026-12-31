@@ -66,7 +66,9 @@ export async function POST(req:Request){
   const units=new Map<string,number>();
   let schemas:import("@/lib/emag/Characteristics").Schemas={};
   if(candidates.length){
-   const inspection=await inspect(candidates.map(v=>v.ean),undefined,true,false,true);
+   const quotes=new Map<string,number>();
+   if("lookup" in s&&s.lookup==="verified"&&s.finished)for(const v of candidates)if(v.match==="new")quotes.set(v.ean,s.finished*1000+21600000);
+   const inspection=await inspect(candidates.map(v=>v.ean),undefined,true,false,true,quotes);
    schemas=inspection.schemas;
    for(const e of inspection.entries){
     if(e.details)info.set(e.ean,e.details);
@@ -107,7 +109,10 @@ export async function POST(req:Request){
   const selected=pool.filter(x=>x.match==="new"&&supported(x)&&codes.includes(x.ean));
   if(selected.length!==codes.length)return out({error:"Променени кандидати. Опреснете каталога."},409);
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
-  const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true);
+  if(!s.finished||Date.now()>=s.finished*1000+21600000)return out({error:"Изтекла сверка с eMAG."},409);
+  const quotes=new Map<string,number>();
+  for(const v of selected)quotes.set(v.ean,s.finished*1000+21600000);
+  const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true,quotes);
   const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&sameStock(b,v.qty)&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
   if(items.length!==selected.length)return out({error:"Промяна при повторната проверка. Опреснете каталога."},409);
   if(saved){
