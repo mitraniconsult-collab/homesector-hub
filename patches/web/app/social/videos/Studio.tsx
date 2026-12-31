@@ -1,48 +1,26 @@
 "use client";
-import {useState,useRef,useEffect} from "react";
-const scenes=[
-["C","След Коледа","Откъде да започнем?","От едно чекмедже."],
-["A","01   /   ПОДГОТОВКА","Измери чекмеджето.","Dressy+ е 31 × 31 × 10 см."],
-["B","02   /   ПОДРЕЖДАНЕ","Навий всеки чифт.","16 отделения за чорапи и бельо."],
-["D","03   /   РЕЗУЛТАТ","Всичко се вижда.","И двата чорапа са на мястото си."],
-["C","5five   /   Dressy+","Край на търсенето.","Виж органайзера в homesector.bg"]];
+import {useEffect,useState} from "react";
+import {silentMp4} from "./silent";
+const library=[{"id":41,"url":"https://cdn.shopify.com/videos/c/vp/add964c204304c1186a8f473486534dc/add964c204304c1186a8f473486534dc.HD-1080p-3.3Mbps-92758914.mp4","title":"Висок шкаф за баня 5five Sicela, бамбук","sku":"160814","product":"https://homesector.bg/products/shkaf-za-bania-5five-sicela-visok-bambuk"},{"id":32,"url":"https://cdn.shopify.com/videos/c/vp/cf926b9626804c2ba76f99123ca09772/cf926b9626804c2ba76f99123ca09772.HD-1080p-3.3Mbps-83181919.mp4","title":"Градински сгъваем стол Hesperide Essentia, Алуминий","sku":"210534","product":"https://homesector.bg/products/%D0%B3%D1%80%D0%B0%D0%B4%D0%B8%D0%BD%D1%81%D0%BA%D0%B8-%D1%81%D0%B3%D1%8A%D0%B2%D0%B0%D0%B5%D0%BC-%D1%81%D1%82%D0%BE%D0%BB-hesperide-essentia-%D0%B0%D0%BB%D1%83%D0%BC%D0%B8%D0%BD%D0%B8%D0%B9"},{"id":35,"url":"https://cdn.shopify.com/videos/c/vp/8e46323ea34e4ed0995f289d6506f1d0/8e46323ea34e4ed0995f289d6506f1d0.HD-1080p-4.8Mbps-83236848.mp4","title":"Шезлонг със стойка Hesperide Mallorca, Цвят Шисти","sku":"139578","product":"https://homesector.bg/products/visiashch-shiezlongh-hesperide-mallorca-tsviat-shisti"},{"id":19,"url":"https://cdn.shopify.com/videos/c/vp/6a0f8793abf748828c52b84e04cee332/6a0f8793abf748828c52b84e04cee332.HD-1080p-7.2Mbps-62450405.mp4","title":"Детски стол Atmosphera Basile","sku":"174323A","product":"https://homesector.bg/products/%D0%B4%D0%B5%D1%82%D1%81%D0%BA%D0%B8-%D1%81%D1%82%D0%BE%D0%BB-atmosphera-basile-%D0%B1%D1%83%D0%BA%D0%BB%D0%B5"},{"id":20,"url":"https://cdn.shopify.com/videos/c/vp/be1927188aed4e0f8e7fb7a6000a8e64/be1927188aed4e0f8e7fb7a6000a8e64.HD-1080p-7.2Mbps-62450479.mp4","title":"Детско кресло atmosphera Club","sku":"126918B","product":"https://homesector.bg/products/dietsko-krieslo-atmosphera-club"},{"id":22,"url":"https://cdn.shopify.com/videos/c/vp/ad7cfcf3f4e24a23b56a43a511e34ff3/ad7cfcf3f4e24a23b56a43a511e34ff3.HD-1080p-3.3Mbps-62450684.mp4","title":"Детско легло Монтесори Аtmosphera Bosco, 90x190 см, MDF","sku":"174154","product":"https://homesector.bg/products/dietsko-lieghlo-atmosphera-bosco-90x190-cm"},{"id":40,"url":"https://cdn.shopify.com/videos/c/vp/619dbf6d2d1144ec927461f782e3a19e/619dbf6d2d1144ec927461f782e3a19e.HD-1080p-2.5Mbps-92434211.mp4","title":"Детска библиотека atmosphera, 4 нива, MDF","sku":"174087","product":"https://homesector.bg/products/kids-bookcase-atmosphera-4-levels"},{"id":4,"url":"https://cdn.shopify.com/videos/c/vp/fd975bfb26604eea83e4ddc6944167f2/fd975bfb26604eea83e4ddc6944167f2.HD-1080p-2.5Mbps-57587906.mp4","title":"Трапезария и декорация","sku":"","product":""},{"id":5,"url":"https://cdn.shopify.com/videos/c/vp/66a1e37e179f49daa4dfe65bd70ce5bf/66a1e37e179f49daa4dfe65bd70ce5bf.SD-480p-0.9Mbps-57588506.mp4","title":"Холни маси","sku":"","product":""},{"id":6,"url":"https://cdn.shopify.com/videos/c/vp/9e0242c601ec4fc2aae03c2c354cf364/9e0242c601ec4fc2aae03c2c354cf364.SD-480p-0.9Mbps-57588602.mp4","title":"Цветни чаши","sku":"","product":""},{"id":7,"url":"https://cdn.shopify.com/videos/c/vp/233c2f8ceab04cd995f94188e879abe9/233c2f8ceab04cd995f94188e879abe9.HD-1080p-2.5Mbps-57588729.mp4","title":"Разопаковане и декорация","sku":"","product":""},{"id":8,"url":"https://cdn.shopify.com/videos/c/vp/58c2eefdcf3a4454bc8a2e3dc608329c/58c2eefdcf3a4454bc8a2e3dc608329c.HD-1080p-2.5Mbps-57588919.mp4","title":"Жълт пуф","sku":"","product":""},{"id":9,"url":"https://cdn.shopify.com/videos/c/vp/9d11fac0c9144ce69614121c8429de0e/9d11fac0c9144ce69614121c8429de0e.HD-1080p-2.5Mbps-57589152.mp4","title":"Осветление","sku":"","product":""},{"id":10,"url":"https://cdn.shopify.com/videos/c/vp/230087a5846f4b0688d9dd3c1912f81b/230087a5846f4b0688d9dd3c1912f81b.HD-1080p-2.5Mbps-57589224.mp4","title":"Светъл пуф","sku":"","product":""},{"id":11,"url":"https://cdn.shopify.com/videos/c/vp/35a2d9da45e04e24944bbee83de4dcd0/35a2d9da45e04e24944bbee83de4dcd0.HD-1080p-2.5Mbps-57589330.mp4","title":"Кът за отдих","sku":"","product":""},{"id":12,"url":"https://cdn.shopify.com/videos/c/vp/f5e9371bea134c70b05540ab30472a4e/f5e9371bea134c70b05540ab30472a4e.HD-1080p-2.5Mbps-57589652.mp4","title":"Сглобяване на кресло","sku":"","product":""},{"id":42,"url":"https://cdn.shopify.com/videos/c/vp/41b6f3aeb4124536a8f9ee4719e525c2/41b6f3aeb4124536a8f9ee4719e525c2.HD-1080p-7.2Mbps-99302678.mp4","title":"Стенно покритие","sku":"","product":""}];
 export default function Studio(){
- const canvas=useRef<HTMLCanvasElement>(null);
- const [busy,setBusy]=useState(false),[url,setUrl]=useState(""),[msg,setMsg]=useState("");
+ const [index,select]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[url,setUrl]=useState("");
+ const item=library[index];
  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url]);
  async function create(){
- setBusy(true);setMsg("Зареждане на снимките…");setUrl("");
- let stream:MediaStream|undefined;
+ setBusy(true);setError("");setUrl("");
  try{
- const el=canvas.current!,g=el.getContext("2d")!;
- const photos=await Promise.all(scenes.map(async ([id])=>{const im=new Image();im.src="/social/videos/photo?id="+id;await im.decode();return im}));
- const mimeType=["video/mp4","video/webm;codecs=vp8","video/webm"].find(m=>MediaRecorder.isTypeSupported(m));
- if(!mimeType)throw Error();
- stream=el.captureStream(30);
- const rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:5500000}),chunks:Blob[]=[];
- rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- await new Promise<void>((resolve,reject)=>{
- rec.onstop=()=>resolve();rec.onerror=()=>reject();
- rec.start();const start=performance.now();
- function frame(){
- if(rec.state==="inactive")return;
- if(document.hidden||!el.isConnected){reject();rec.stop();return}
- const t=(performance.now()-start)/1000,i=Math.min(4,Math.floor(t/3.6)),s=scenes[i],w=1080+25*(t-i*3.6);
- g.fillStyle="#f8f5ee";g.fillRect(0,0,1080,1920);
- g.save();g.beginPath();g.rect(0,214,1080,1080);g.clip();g.drawImage(photos[i],540-w/2,754-w/2,w,w);g.restore();
- g.fillStyle="#143c34";g.fillRect(0,1294,1080,626);g.font="bold 48px Arial";g.fillText("HOMESECTOR",80,155);g.fillText("5five",850,155);
- g.fillStyle="#f0c797";g.fillRect(0,1288,1080,6);g.font="36px Arial";g.fillText(s[1],80,1390);
- g.fillStyle="#fff";g.font="bold 72px Arial";g.fillText(s[2],80,1490,890);g.font="46px Arial";g.fillText(s[3],80,1580,890);
- if(t<18)requestAnimationFrame(frame);else rec.stop();
+ const r=await fetch(item.url,{credentials:"omit",signal:AbortSignal.timeout(60000)});
+ if(!r.ok)throw Error();
+ const video=silentMp4(await r.arrayBuffer());
+ setUrl(URL.createObjectURL(new Blob([video],{type:"video/mp4"})));
+ }catch{setError("Изтеглянето или проверката на MP4 не успя. Няма създаден файл.")}finally{setBusy(false)}
  }
- setMsg("Монтаж · оставете раздела отворен за 18 сек.");frame();
- });
- if(!chunks.length)throw Error();
- setUrl(URL.createObjectURL(new Blob(chunks,{type:mimeType})));setMsg(mimeType.includes("mp4")?"mp4":"webm");
- }catch{setMsg("Монтажът прекъсна. Проверете връзката и опитайте в активен раздел в Chrome.")}finally{stream?.getTracks().forEach(t=>t.stop());setBusy(false)}
- }
- return <div className="card"><h3>Монтаж с български надписи · Dressy+</h3><p>18 сек. без звук от официалните снимки на 5five. Само за преглед.</p>
- <button type="button" disabled={busy} onClick={create}>Създай видео от снимките</button>
- <canvas ref={canvas} width="1080" height="1920" style={{width:240,maxWidth:"100%",display:busy?"block":"none"}}/>
- {url?<div><video style={{width:260,maxWidth:"100%"}} src={url} controls playsInline/><p><a download={"5five-Dressy-BG."+msg} href={url}>Изтегли видео (.{msg})</a></p></div>:<p role="status">{msg}</p>}</div>
+ return <div className="card"><h3>Оригинални видеа от Shopify · без аудио</h3>
+ <p>Картината се запазва без прекодиране. Източникът е архивът на магазина. Връзките към Instagram и TikTok са отделно по-долу.</p>
+ <select style={{maxWidth:"100%"}} aria-label="Видео от Shopify" disabled={busy} value={index} onChange={e=>{select(Number(e.target.value));setUrl("");setError("")}}>
+ {library.map((x,i)=><option value={i} key={x.id}>{x.sku||"Без SKU"} · {x.title}</option>)}</select>
+ <p>{item.product?<a href={item.product} target="_blank" rel="noreferrer">Провери продукта и цвета ↗</a>:"За идентификация на продукта и автора"}</p>
+ <button type="button" disabled={busy} onClick={create}>{busy?"Отделяне на картината…":"Подготви MP4 без звук"}</button>
+ {url&&<div><video style={{width:320,maxWidth:"100%"}} src={url} controls playsInline/><p><a download={"Homesector-"+(item.sku||"clip-"+item.id)+"-silent.mp4"} href={url}>Изтегли MP4 без звук</a></p></div>}
+ {error&&<p role="alert">{error}</p>}</div>
 }
