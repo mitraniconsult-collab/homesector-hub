@@ -261,13 +261,13 @@ export async function GET(req: Request) {
     } catch {
       for (const x of list) x.qty = x.local = null;
     }
-    const code=await QR.toDataURL('https://homesector.bg/yambol', {
-        scale: 3,
+    for (const x of list) x.qr=await QR.toDataURL(x.link, {
+        width: 360,
         margin: 4,
         errorCorrectionLevel: "M",
       });
     return Response.json(
-      { cfg, rows: list, checked, failed,code },
+      { cfg, rows: list, checked, failed },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {

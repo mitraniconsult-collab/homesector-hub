@@ -1,3 +1,4 @@
+import {tvLogo} from './tvLogo'
 export function screen(kiosk:boolean){
 const html=String.raw`<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Homesector TV · Ямбол</title>
 <style>
@@ -24,7 +25,7 @@ figure{height:102cqw;margin:0;overflow:hidden;background:#f1ece2}
 #hero{width:100%;height:100%;object-fit:cover;display:block;animation:drift var(--duration) linear forwards}
 @keyframes drift{to{transform:scale(1.045)}}
 #mast{position:absolute;top:0;left:0;right:0;color:white;background:linear-gradient(#130b067a,transparent);padding:5.4cqw 6cqw 13cqw;font-size:4.7cqw;letter-spacing:.42cqw;font-weight:bold}
-#mast span{font-size:2.55cqw;letter-spacing:.55cqw;font-weight:400}
+.tvLogo{width:44cqw;height:auto;display:block;filter:brightness(0) invert(1) drop-shadow(0 1px 5px #0005)}#fallback img{margin:auto}
 #off{position:absolute;top:90cqw;left:0;background:var(--tone);color:var(--fg);font-size:6.4cqw;line-height:12cqw;padding:0 6cqw;font-weight:600;letter-spacing:-.32cqw}
 #copy{padding:5cqw 6cqw 0;height:39cqw}
 #brand{font-size:2.75cqw;text-transform:uppercase;letter-spacing:.5cqw;font-weight:bold}
@@ -40,7 +41,7 @@ s{font-size:4.9cqw;margin-left:4cqw;opacity:.63;letter-spacing:-.2cqw}
 #tv.cinema{background:#24221d;color:#fffaf0}
 #tv.cinema figure{height:100%;position:absolute;inset:0}
 #tv.cinema figure:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.33),transparent 25%,transparent 42%,rgba(19,15,12,.18) 49%,rgba(19,15,12,.91) 83%,#171510 100%)}
-#tv.cinema #mast{background:none;font-size:4.15cqw;letter-spacing:.55cqw}
+#tv.cinema #mast{font-size:4.15cqw;letter-spacing:.55cqw}
 #tv.cinema #copy{position:absolute;bottom:32cqw;width:100%;height:auto;padding:0 6cqw}
 #tv.cinema #brand{font-size:3.1cqw;font-weight:400;letter-spacing:.55cqw}
 #tv.cinema #name{margin:2cqw 0 3cqw;font-weight:400}
@@ -67,7 +68,7 @@ s{font-size:4.9cqw;margin-left:4cqw;opacity:.63;letter-spacing:-.2cqw}
 <main><section><div class="line"><h1>Витрина Ямбол</h1><span id="state" role="status">Зареждане…</span></div>
 <div id="notice"></div>
 <div class="box"><label><input id="schedule" type="checkbox" style="display:inline;width:auto"> Автоматична програма · София</label><p id="phase"></p>
-<p>08:00 Сутрин · 10:00 Ден · 18:00 Вечер · 21:00 Късна витрина · 23:30 Черен екран</p><a href="/yambol" target="_blank" rel="noopener">Страница за клиенти ↗</a></div><p id="libraryInfo"></p>
+<p>08:00 Сутрин · 10:00 Ден · 18:00 Вечер · 21:00 Късна витрина · 23:30 Черен екран</p></div><p id="libraryInfo"></p>
 <div class="box"><div class="line"><h2>Подбор на продукти</h2><select id="skin"><option value="cinema">Кино</option><option value="paper">Слонова кост</option><option value="ink">Графит</option></select></div>
 <div id="mode"><button>Автоматично</button><button>Смесено</button><button>Ръчно</button></div>
 <p id="hint"></p><br>
@@ -79,10 +80,10 @@ s{font-size:4.9cqw;margin-left:4cqw;opacity:.63;letter-spacing:-.2cqw}
 <p id="count"></p><div id="list"></div></div></section>
 <aside><div id="frame"><div id="tv">
 <figure><video id="movie" muted playsinline hidden referrerpolicy="no-referrer"></video><img id="hero" referrerpolicy="no-referrer" alt=""></figure>
-<div id="mast" class="line">HOMESECTOR<span>ЯМБОЛ</span></div><div id="off"></div>
+<div id="mast" class="line"><img class="tvLogo" alt="Homesector" src="${tvLogo}"></div><div id="off"></div>
 <div id="story"></div><div id="copy"><div id="brand"></div><div id="name"></div><span id="price"></span><s id="old"></s></div>
-<div id="foot" class="line"><div><strong>Сканирай и <br>поръчай онлайн</strong><em>homesector.bg/yambol</em></div><a id="link" target="_blank" rel="noopener"><img id="qr" alt="Виж офертата"></a></div>
-<div id="fallback">HOMESECTOR<br>homesector.bg</div></div></div>
+<div id="foot" class="line"><div><strong>Виж продукта</strong></div><a id="link" target="_blank" rel="noopener"><img id="qr" alt="Виж офертата"></a></div>
+<div id="fallback"><img class="tvLogo" alt="Homesector" src="${tvLogo}"></div></div></div>
 <div class="tools"><button id="prev">←</button><button id="pause">Пауза</button><button id="next">→</button><span id="position"></span></div><p id="caption"></p></aside></main>
 <button id="exit">Назад</button>
 <script>
@@ -90,7 +91,7 @@ const demo=null, kiosk=${kiosk}, $=id=>document.getElementById(id)
 const modes=['auto','mix','manual'], money=n=>(n/100).toFixed(2).replace('.',',')+' €'
 const storage='homesector-tv-v3', defaults={mode:'mix',min:5,limit:12,stock:2,strict:false,skin:'cinema',brand:'',page:1,sec:13,pins:[],hide:[]}
 const db=new Map()
-let code='',sentAt=0,phase='',lastList=''
+let sentAt=0,phase='',lastList=''
 const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Sofia',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 function program(now=new Date()){
  if(!c.schedule)return 'Свободен режим'
@@ -151,12 +152,12 @@ function show(i){
  fit()
  $('price').textContent=money(x.price);$('old').textContent=money(x.old)
  $('off').textContent='−'+Math.floor(discount(x)+1e-7)+'%'
- $('link').href='https://homesector.bg/yambol';$('qr').src=code
+ $('link').href=x.link;$('qr').src=x.qr
  $('old').hidden=$('off').hidden=!(x.old>x.price)
- $('foot').querySelector('strong').textContent=phase==='Ден'?'Виж цялата селекция':phase==='Сутрин'?'Идеи за дома':'Сканирай и поръчай'
+ $('foot').querySelector('strong').textContent='Виж продукта'
  if(c.skin==='cinema'&&x.clip&&!paused){
  const end=()=>{movie.hidden=true;movie.pause();$('tv').classList.remove('mood','productFilm')}
- $('foot').querySelector('strong').textContent=phase==='Ден'?'Виж цялата селекция':phase==='Сутрин'?'Идеи за дома':'Сканирай и поръчай'
+ $('foot').querySelector('strong').textContent='Виж продукта'
  $('story').textContent=['Време заедно','Малките детайли','Топли нюанси'][index%3]
  movie.muted=true;movie.src=x.clip
  movie.onplaying=()=>{
@@ -265,7 +266,7 @@ async function request(q=''){
  if(!res.ok)throw Error()
  return res.json()
 }
-function ingest(d){code=d.code;for(const x of d.rows)db.set(x.id,x);errors=d.failed;checked=d.checked}
+function ingest(d){for(const x of d.rows)db.set(x.id,x);errors=d.failed;checked=d.checked}
 $('lookup').onclick=async()=>{
  if(demo)return list()
  try{
