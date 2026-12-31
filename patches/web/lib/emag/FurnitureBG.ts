@@ -5,8 +5,19 @@ function pick(values:string[],...terms:string[]){
  for(const t of terms){const hit=values.find(o=>key(o)===key(t));if(hit)return hit}
 }
 export function furnitureAlias(category:string,id:number,name:string,raw:string,options:string[]):string|undefined{
+ if(category==="3514"&&id===7961&&key(name)==="тип цокъл"){
+  if(/^e14\s*\(ses\)$/u.test(key(raw)))return pick(options,"E14");
+  if(/^e27\s*\(es\)$/u.test(key(raw)))return pick(options,"E27");
+ }
  if(!family.has(category)||![6372,7037,7094].includes(id)||!key(name).startsWith("материал"))return;
  const v=key(raw);
+ if(category==="1533"&&/^масивно (?:дърво манго|манго дърво)(?: с акрилова лакова покритие)?$/u.test(v))return pick(options,"Масивно дърво","Дърво");
+ if(/^agglomere(?: e1)?$/u.test(v))return pick(options,"ПДЧ");
+ if(/^(?:мдф|mdf)(?: e1)? с (?:high gloss лаково покритие|матово покритие|хартиен фурнир(?: в мраморен ефект|, полиуретаново покритие)?|покритие с ефект на травертин)$/u.test(v))return pick(options,"MDF");
+ if(category==="1525"&&v==="pet")return pick(options,"PET","Пластмаса");
+ if(category==="4324"&&v==="pu пяна")return pick(options,"Полиуретан");
+ if(category==="4324"&&v==="бор")return pick(options,"Дърво");
+ if(category==="1538"&&v==="травертин")return pick(options,"Камък");
  if(/^(?:мдф|mdf)(?: (?:клас )?e1| \(e1\))?(?:, дебелина \d+(?:[.,]\d+)? (?:мм|mm))?$/u.test(v))return pick(options,"MDF","МДФ");
  if(/^(?:пдч|агломерат|aggloméré)(?: (?:клас )?e1)?$/u.test(v))return pick(options,"ПДЧ");
  if(/^(?:масивно )?(?:мангово дърво|манго дърво|дърво манго|дърво от манго)$/u.test(v))return pick(options,"Мангово дърво","Дърво от манго","Дърво");
@@ -123,6 +134,7 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
    for(const l of lines){
     const m=l.replace(/ тегло: .+$/u,"").match(/^материали?\s*:\s*(.+)$/u);
     if(!m)continue;
+    if(category==="1538"&&/^(?:меламин|керамика|травертин|масивно дърво манго)$/u.test(m[1])){add(m[1]);continue}
     if(category==="3023"&&/^mdf, стомана \(дръжки\)(?: детайли:|$)/u.test(m[1])){add("MDF");continue}
     if(["1525","3023"].includes(category)&&/^(?:бамбук|pet|желязо)$/u.test(m[1])){add(m[1]);continue}
     if(!/^(?:алуминий|стомана|дърво|метал|тек|акация|хевея|полипропилен|борова дървесина|mdf|мдф|пдч|агломерат|масивно манго дърво|мангово дърво|дърво от манго)(?: |$)/u.test(m[1]))return;
@@ -140,7 +152,17 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
  const add=(n:string)=>candidates.add(Number(n.replace(",",".")));
  for(const l of lines){
   const s=l.replace(/^(?:габаритни )?размери?(?: на продукта| на артикула)?:\s*/u,"");
+  if(id===6779){
+   const reversed=s.match(/^\d+(?:[.,]\d+)?\s*[xх×]\s*\d+(?:[.,]\d+)?\s*[xх×]\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)\s*\((?:ш\s*[xх×]\s*д|д\s*[xх×]\s*ш)\s*[xх×]\s*в\)$/u);
+   if(reversed)add(reversed[1]);
+  }
   if(category==="3514"){
+   const overall=s.match(/^(?:[^.,:]{0,40} )?лампа(?:та)? (?:е )?с размери ø\s*\d+(?:[.,]\d+)?\s*[xх×]\s*[вh]\.?\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)(?:$|[., ])/u);
+   if(overall){
+    const shade=body.match(/абажурът [^.]{0,65}височина (\d+(?:[.,]\d+)?) (?:см|cm)/u);
+    if(shade&&Number(shade[1].replace(",","."))>Number(overall[1].replace(",",".")))return;
+    add(overall[1]);
+   }
    const lamp=s.match(/^(?:(?:ø|d\.?|д\.?|диаметър)\s*\d+(?:[.,]\d+)?\s*(?:см|cm)?\s*[xх×]\s*[hв]\.?|обща височина:?)\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)$/u);
    if(lamp)add(lamp[1]);
    const prose=s.match(/^(?:[^.,:]{0,40} )?лампа(?:та)? (?:[a-zа-я0-9]+ ){0,3}с височина (\d+(?:[.,]\d+)?) (?:см|cm)(?:$|[,. ])/u);
@@ -169,6 +191,7 @@ export function furnitureBG(category:string,id:number,name:string,title:string,d
  }
  if(candidates.size!==1)return;
  const n=[...candidates][0];
+ if(category==="3514"&&[...head.matchAll(/,\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)(?=,|$)/gu)].some(m=>Number(m[1].replace(",","."))!==n))return;
  if(!(n>0))return;
  return options.find(o=>{const m=key(o).match(/^(\d+(?:[.,]\d+)?)\s*(см|cm|мм|mm)$/u);return !!m&&Number(m[1].replace(",","."))/(["мм","mm"].includes(m[2])?10:1)===n});
 }
