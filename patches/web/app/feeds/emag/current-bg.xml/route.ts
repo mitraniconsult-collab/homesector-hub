@@ -20,7 +20,10 @@ export async function GET(req:Request){
   const baseline=s.meta.map(m=>{
     const old=prev.get(m.id);
     if(!old?.price||old.ean!==m.ean||old.pnk!==m.pnk||s.pins[m.id]!==old.variant)return m;
-    return {...m,stock:old.target??m.stock,sale:old.price,exact:old.exact||(old.price/100).toFixed(2),verifiedAt:undefined};
+    // A feed read is not an import receipt. Repeat the zero while the last
+    // observed or supplied stock was positive, including on eMAG's second fetch.
+    const stock=old.target===0?(old.stock||m.stock):(old.target??m.stock);
+    return {...m,stock,sale:old.price,exact:old.exact||(old.price/100).toFixed(2),verifiedAt:undefined};
   });
   const a=await audit(baseline,s);
   const held:typeof rows=[];
