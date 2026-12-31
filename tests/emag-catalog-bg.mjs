@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
 registerHooks({resolve(specifier,context,next) {
-  return next(["./Verified4","./Verified5","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
+  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
 }});
 const {attributes}=await import("../patches/web/lib/emag/Characteristics.ts");
 const caps=(v)=>attributes("1658",{title:"Сушилник за дрехи 5five, 24 щипки"},"Капацитет на сушене: "+v,{"1658":{allowed:true,fields:[{name:"Капацитет на сушене",id:8051,values:[v]}]}}).ready;
@@ -86,3 +86,24 @@ assert.equal(byCode(barcode,"138005X",[lid,"Капак"],"Тип продукт:
 assert.equal(byCode(barcode,"138005X",[lid],"","1566").ready,false);
 console.log("7 manufacturer checks passed");
 
+
+const {classify:classifyReview}=await import("../patches/web/lib/emag/Categories.ts");
+for(const [ean,sku,vendor,category,title,expected] of [
+ ["3560231082574", "159872C", "Hesperide", "Swing Chairs", "Люлеещ се стол Hesperide Paopao", "1544"],
+ ["3560231224196", "211274", "Hesperide", "Outdoor Furniture Covers", "Защитно покривало Hesperide Hambo за кръгла маса, Диаметър 130 cm", "4325"],
+ ["3560231344450", "159872E", "Hesperide", "Swing Chairs", "Люлеещ се стол Hesperide Paopao", "1544"],
+ ["3560231344498", "159872F", "Hesperide", "Swing Chairs", "Люлеещ се стол Hesperide Paopao", "1544"],
+ ["3560231743697", "186904", "Hesperide", "Outdoor Furniture Covers", "Защитно покривало Hesperide Hambo за кръгла маса", "4325"],
+ ["3560231743727", "186905", "Hesperide", "Outdoor Furniture Covers", "Защитно покривало Hesperide Hambo за квадратна маса", "4325"],
+ ["3560231743789", "186907", "Hesperide", "Outdoor Furniture Covers", "Защитно покривало Hesperide Hambo за бар маса", "4325"],
+ ["3560231743901", "186911", "Hesperide", "Outdoor Furniture Covers", "Защитно покривало Hesperide Hambo за люлка", "4325"],
+ ["3560232684517", "159872A", "Hesperide", "Swing Chairs", "Люлеещ се стол Hesperide Paopao", "1544"],
+]){
+ const item={ean,sku,category,title};
+ assert.equal(classifyReview(item,vendor),expected);
+ assert.equal(classifyReview({...item,sku:sku+"X"},vendor),"");
+ assert.equal(classifyReview({...item,ean:""},vendor),"");
+ const value=expected==="1544"?"Люлеещ стол":"Покривало за градински мебели";
+ const schema={[expected]:{allowed:true,fields:[{id:5704,name:"Тип продукт:",values:[value]}]}};
+ assert.equal(attributes(expected,item,"",schema).fields[0].value,value);
+}

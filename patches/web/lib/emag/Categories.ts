@@ -716,6 +716,18 @@ function reviewedCategory(vendor:string,leaf:string,title:string){
 export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
+ // Exact Shopify variant and product identity from the BG catalog review.
+ if(vendor==="Hesperide"){
+  if(leaf==="Swing Chairs"&&v.ean==="3560231082574"&&v.sku==="159872C"&&t==="Люлеещ се стол Hesperide Paopao")return "1544";
+  if(leaf==="Outdoor Furniture Covers"&&v.ean==="3560231224196"&&v.sku==="211274"&&t==="Защитно покривало Hesperide Hambo за кръгла маса, Диаметър 130 cm")return "4325";
+  if(leaf==="Swing Chairs"&&v.ean==="3560231344450"&&v.sku==="159872E"&&t==="Люлеещ се стол Hesperide Paopao")return "1544";
+  if(leaf==="Swing Chairs"&&v.ean==="3560231344498"&&v.sku==="159872F"&&t==="Люлеещ се стол Hesperide Paopao")return "1544";
+  if(leaf==="Outdoor Furniture Covers"&&v.ean==="3560231743697"&&v.sku==="186904"&&t==="Защитно покривало Hesperide Hambo за кръгла маса")return "4325";
+  if(leaf==="Outdoor Furniture Covers"&&v.ean==="3560231743727"&&v.sku==="186905"&&t==="Защитно покривало Hesperide Hambo за квадратна маса")return "4325";
+  if(leaf==="Outdoor Furniture Covers"&&v.ean==="3560231743789"&&v.sku==="186907"&&t==="Защитно покривало Hesperide Hambo за бар маса")return "4325";
+  if(leaf==="Outdoor Furniture Covers"&&v.ean==="3560231743901"&&v.sku==="186911"&&t==="Защитно покривало Hesperide Hambo за люлка")return "4325";
+  if(leaf==="Swing Chairs"&&v.ean==="3560232684517"&&v.sku==="159872A"&&t==="Люлеещ се стол Hesperide Paopao")return "1544";
+ }
  // Bin odour-control refills require category review before publication.
  if(leaf==="Waste Containment Accessories"&&v.ean==="3560233794765"&&v.sku==="164656"&&t==="Въглеродни филтри за кош 5five Safir, Комплект 4 броя, Против миризми")return "1572";
  if(leaf==="Waste Containment Accessories"&&v.ean==="3560231336684"&&v.sku==="221542"&&t==="Комплект 2 броя лимонени филтри с активен въглен за кош 5five, 8 x 12 cm, Черен")return "1572";
