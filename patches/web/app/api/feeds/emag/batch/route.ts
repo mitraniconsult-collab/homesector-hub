@@ -36,7 +36,8 @@ export async function POST(req:Request){
   if(!("lookup" in s)||s.lookup!=="verified"||!s.finished||!s.rows.length)return out({error:"Изчакайте пълната проверка в eMAG."},409);
   const key=digest(s.rows),stage=await read<Stage>("listing-stage");
   const parts=stage?.finished===s.finished&&stage.key===key?stage.parts:{};
-  const rows=s.rows.map(v=>({ean:v.ean,sku:v.sku,variant:v.variant,title:v.title,brand:v.brand,leaf:v.category.split(" > ").pop(),qty:v.qty,match:v.match,category:classify(v,v.brand)}));
+  const rows=s.rows.map(v=>({ean:v.ean,sku:v.sku,variant:v.variant,title:v.title,brand:v.brand,leaf:v.category.split(" > ").pop(),qty:v.qty,match:v.match,category:classify(v,v.brand),
+   pnk:v.pnk,marketTitle:"marketTitle" in v?v.marketTitle:undefined,permission:"permission" in v?v.permission:undefined}));
   return out({key,finish:s.finished,parts,rows});
  }
  if(action==="catalog"||action==="stage"){
