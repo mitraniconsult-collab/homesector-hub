@@ -1,3 +1,6 @@
+import {furnitureBG,furnitureAlias} from "./FurnitureBG";
+import {typesBG} from "./TypesBG";
+import {detailBG,detailAlias} from "./DetailBG";
 import {categoryLabels} from "./Categories";
 
 export type Field={id:number;name:string;values:string[]};
@@ -642,6 +645,10 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(selected.every(Boolean)&&new Set(selected).size===2)return {id,name,value:selected.join(" / "),selected};
    }
   }
+  if(!candidates.size&&!official&&schema?.allowed&&values.length&&!/<details\b/iu.test(description)){
+   const suggested=furnitureBG(category,id,name,p.title,description,values)??typesBG(category,id,name,p.title,clean,values)??detailBG(category,id,name,p.title,clean,values);
+   if(suggested&&values.includes(suggested))candidates.add(norm(suggested));
+  }
   // A clip count is not drying length. Accept only an explicit, unambiguous
   // capacity in metres and only when it also matches an allowed eMAG value.
   if(category==="1658"&&id===8051&&[...candidates].some(x=>!/^\d+(?:[.,]\d+)?\s*[мm]$/u.test(x)||Number(x.replace(",",".").replace(/\s*[мm]$/u,""))<=0))
@@ -649,6 +656,10 @@ export function attributes(category:string,p:Product,description:string,schemas:
   // Match exact equivalents only. Keep the original API spelling for export.
   function canonical(raw:string){
    const key=norm(raw);
+   if(!official&&schema?.allowed&&!values.some(v=>norm(v)===key)){
+    const mapped=furnitureAlias(category,id,name,raw,values)??detailAlias(id,name,raw,values);
+    if(mapped&&values.includes(mapped))return norm(mapped);
+   }
    if(category==="1652"&&id===6952){
     const l=key.match(/^(\d+(?:[.,]\d+)?)\s*(?:л|l|литра)$/u);
     if(l)return Number(l[1].replace(",","."))+" l";
@@ -700,3 +711,4 @@ export function attributes(category:string,p:Product,description:string,schemas:
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),
   ready:!!schema?.allowed&&fields.length>0&&fields.every(f=>!!f.value)};
 }
+
