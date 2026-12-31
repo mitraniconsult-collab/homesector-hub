@@ -8,7 +8,22 @@ export function detailAlias(id:number,name:string,raw:string,vs:string[]){
  }
  if(id===6372&&/^материал\s*:?$/iu.test(name)){
   const mat=s.replace(/^100\s*%\s*/u,"").replace(/\s*100\s*%$/u,"").replace(/^полипропилен\s*\(pp\)$/u,"полипропилен");
-  if(/^[а-яa-z ]+$/u.test(mat))return pick(vs,mat);
+  const exact=pick(vs,mat);
+  if(exact)return exact;
+  // A named subtype can fall back to its parent only for a single material.
+  const groups:[RegExp,string][]=[
+   [/^(?:керамика (?:грес|gres|\(грес\)|\(gres\))|(?:грес|gres)(?: \(керамика\)| \(gres\))?|фаянс|каменинова керамика)$/u,"Керамика"],
+   [/^(?:содово-варово|содалаймово|бяло|рециклирано|цветно|асорти) стъкло$/u,"Стъкло"],
+   [/^бял порцелан$/u,"Порцелан"],
+   [/^(?:(?:мангово|манго|акациево|борово|буково|маслиново) дърво|масивна дървесина)$/u,"Дърво"],
+   [/^(?:полистирен|hips|pet(?: \(полиетилен терефталат\))?|полипропилен|поликарбонат|политетрафлуоретилен)$/u,"Пластмаса"],
+   [/^(?:рециклиран полиестер|полиестер \/ рециклиран полиестер)$/u,"Полиестер"],
+   [/^рециклиран памук(?: \(букле\))?$/u,"Памук"],
+   [/^изкуствена козина \(3d текстура\)$/u,"Изкуствена козина"],
+   [/^неръждаема стомана$/u,"Инокс"],
+   [/^стомана\/метал$/u,"Метал"]
+  ];
+  for(const [re,value] of groups)if(re.test(mat))return pick(vs,value);
  }
 }
 export function detailBG(c:string,id:number,name:string,title:string,clean:string,vs:string[]){
@@ -17,6 +32,9 @@ export function detailBG(c:string,id:number,name:string,title:string,clean:strin
  const hits=new Set<string>();
  const add=(a:string)=>hits.add(a);
  if(id===6372&&/^материал\s*:?$/iu.test(name)){
+  if(["4309","4311","1585","1566"].includes(c)){
+   for(const part of t.split(/,\s+/u))if(/^(?:перкал|сатен|памук|полиестер|кадифе|микрофибър|жарсе)$/u.test(part))add(part);
+  }
   for(const l of clean.split(/[\n;•|]/u)){
    const x=l.match(/^\s*(?:материя|материал[и]?|състав)\s*:\s*(.+)$/iu);
    if(x)add(detailAlias(id,name,x[1],vs)||fold(x[1]));
