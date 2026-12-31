@@ -1,7 +1,7 @@
 import {get,put} from "@vercel/blob";
 import {compare,eligible,type Offer,type Meta,type Live,type Decision} from "./LiveRules";
-export type Audit={stamp:string;time:number;count:number;active:number;meta:Meta[];rows:Decision[]}
-export type Scope={zeroOnly:boolean;stamp:string;time:number;meta:Meta[];pins:Record<string,string>}
+export type Audit={snapshot?:Offer[];stamp:string;time:number;count:number;active:number;meta:Meta[];rows:Decision[]}
+export type Scope={snapshot?:Offer[];zeroOnly:boolean;stamp:string;time:number;meta:Meta[];pins:Record<string,string>}
 const root="feeds/emag-bg/";
 export async function read<T>(name:string):Promise<T|null>{
  const blob=await get(root+name+".json",{access:"private",useCache:false});
@@ -10,14 +10,14 @@ export async function read<T>(name:string):Promise<T|null>{
 export async function save(name:string,v:unknown){
  await put(root+name+".json",JSON.stringify(v),{access:"private",addRandomSuffix:false,allowOverwrite:true,contentType:"application/json",cacheControlMaxAge:60})
 }
-export async function audit(meta:Meta[],scope?:Scope):Promise<Audit>{
+export async function audit(meta:Meta[],scope?:Scope,snapshot=scope?.snapshot):Promise<Audit>{
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  if(!registry||scope&&registry.uploadedAt!==scope.stamp)throw Error("registry");
  // Include the verified new offer until the next complete eMAG registry update.
  const extra={offerId:"3483",ean:"3560232708084",pnk:"D7GVMXYBM",sku:"174973b",status:"1"};
- const append=scope&&!scope.zeroOnly&&!registry.offers.some(x=>x.offerId===extra.offerId||x.ean===extra.ean||x.pnk===extra.pnk||x.sku.toUpperCase()===extra.sku.toUpperCase())
+ const append=!snapshot&&scope&&!scope.zeroOnly&&!registry.offers.some(x=>x.offerId===extra.offerId||x.ean===extra.ean||x.pnk===extra.pnk||x.sku.toUpperCase()===extra.sku.toUpperCase())
      &&scope.time<Date.parse("2026-12-20T21:00:00Z");
- const all=append?[...registry.offers,extra]:registry.offers;
+ const all=snapshot??(append?[...registry.offers,extra]:registry.offers);
  if(append&&scope){
   scope={...scope,pins:{...scope.pins,[extra.offerId]:"52156110897419"}};
   meta=[...meta,{id:extra.offerId,ean:extra.ean,pnk:extra.pnk,stock:12,sale:750,exact:"7.50",min:750,max:825,best:686,fee:18}]
@@ -32,5 +32,5 @@ export async function audit(meta:Meta[],scope?:Scope):Promise<Audit>{
  if(data.count!==offers.length||!data.rows.length||!data.since||Math.abs(Date.now()-data.since*1000)>100000)throw Error("incomplete");
  const rows=compare(offers,meta,data.rows);
  if(scope)for(const r of rows)if(scope.pins[r.id]!==r.variant){r.target=null;r.price=null;r.reason="Сменен или отсъстващ вариант"}
- return {stamp:registry.uploadedAt,time:Date.now(),count:all.length,active:all.filter(o=>o.status==="1").length,meta,rows}
+ return {snapshot,stamp:registry.uploadedAt,time:Date.now(),count:all.length,active:all.filter(o=>o.status==="1").length,meta,rows}
 }
