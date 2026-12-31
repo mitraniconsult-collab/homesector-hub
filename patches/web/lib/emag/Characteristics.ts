@@ -1,3 +1,5 @@
+import {verified7} from "./Verified7";
+import {verified6} from "./Verified6";
 import {verified5} from "./Verified5";
 import {verified4} from "./Verified4";
 import {furnitureBG,furnitureAlias} from "./FurnitureBG";
@@ -538,6 +540,9 @@ export function attributes(category:string,p:Product,description:string,schemas:
   }
  }
  if(category==="1543"&&/^прав накланящ се чадър /u.test(head))add("Тип продукт","Чадър");
+ if(category==="4325"&&/^защитно покривало hesperide hambo за (?:кръгла маса|квадратна маса|бар маса|люлка)(?:,|$)/u.test(head))
+  add("Тип продукт","Покривало за градински мебели");
+ if(category==="1544"&&head==="люлеещ се стол hesperide paopao")add("Тип продукт","Люлеещ стол");
  if(category==="1544"){
   if(/^градински (?:сгъваем )?стол /u.test(head))add("Тип продукт","Стол");
   if(/^сгъваем шезлонг /u.test(head))add("Тип продукт","Шезлонг");
@@ -565,7 +570,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
- const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]):undefined;
+ const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]):undefined;
  const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
