@@ -66,7 +66,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const original=pending?.find(x=>x.ean===ean);
-   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0,...(draftOnly&&v.qty===0&&v.orderableAtZero===true?{zeroDraft:true as const}:{})};
    if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);

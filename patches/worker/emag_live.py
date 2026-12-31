@@ -9,7 +9,7 @@ QUERY = """query LiveBG($search:String!,$loc:ID!){
  shop {currencyCode taxesIncluded}
  productVariants(first:100,query:$search){
  pageInfo{hasNextPage}
- nodes{id sku barcode price taxable
+ nodes{id sku barcode price taxable inventoryPolicy barcodes(first:3){nodes{value}}
  inventoryItem{tracked unitCost{currencyCode amount} inventoryLevel(locationId:$loc){quantities(names:["available"]){quantity}}}
  product{status onlineStoreUrl title}}}}"""
 
@@ -78,7 +78,9 @@ def extract(data, batch):
         yield dict(**extra, cost=cost.get('amount') if cost.get('currencyCode') == 'EUR' else None,
                    ean=v['barcode'], variant=v['id'].split('/')[-1], sku=v['sku'],
                    title=p['title'], gross=v['price'], taxable=v['taxable'],
-                   status=status, online=bool(p['onlineStoreUrl']), qty=qty)
+                   status=status, online=bool(p['onlineStoreUrl']), qty=qty,
+                   orderableAtZero=(qty == 0 and item['tracked'] and v.get('inventoryPolicy') == 'CONTINUE'
+                     and [x['value'] for x in (v.get('barcodes') or {}).get('nodes', [])] == [v['barcode']]))
 
 
 def read(cfg, codes, details=False, variants=False):
@@ -183,6 +185,7 @@ def install_live(app, auth, config):
             def progress(n):
                 with lock:
                     state['scanned'] = n
+            include_zero = os.getenv('EMAG_BG_ZERO_DRAFT_SCAN') == '1'
             for v in scan(config(), progress):
                 e = v.get('barcode') or ''
                 if valid(e):
@@ -191,7 +194,11 @@ def install_live(app, auth, config):
                 if p['status'] != 'ACTIVE' or not p['onlineStoreUrl']:
                     continue
                 q = (item['inventoryLevel'] or {}).get('quantities', [])
-                if not item['tracked'] or not q or q[0]['quantity'] <= 0:
+                if not item['tracked'] or len(q) != 1 or type(q[0]['quantity']) is not int:
+                    continue
+                qty = q[0]['quantity']
+                if qty < 0 or (qty == 0 and not (include_zero and v.get('inventoryPolicy') == 'CONTINUE'
+                        and [x['value'] for x in (v.get('barcodes') or {}).get('nodes', [])] == [e])):
                     continue
                 if not valid(e):
                     issues['invalid'] += 1

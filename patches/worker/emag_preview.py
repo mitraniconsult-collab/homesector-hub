@@ -16,7 +16,7 @@ QUERY = """query Preview($after:String,$location:ID!){
  shop {currencyCode taxesIncluded}
  productVariants(first:100,after:$after){
  pageInfo{hasNextPage endCursor}
- nodes{id sku barcode price title taxable image{url}
+ nodes{id sku barcode inventoryPolicy barcodes(first:3){nodes{value}} price title taxable image{url}
  inventoryItem{tracked inventoryLevel(locationId:$location){quantities(names:["available"]){quantity}}}
  product{id status onlineStoreUrl title descriptionHtml vendor productType
  category{fullName} featuredImage{url}}}}}"""

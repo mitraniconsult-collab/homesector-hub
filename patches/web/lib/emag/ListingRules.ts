@@ -1,6 +1,6 @@
 import {valid,cents,type Live,type Offer} from "./LiveRules";
-export type Item=Live&{vendor:string;web:string;option:string;images:string[];description:string;variantImage?:string|null;options?:{name:string;value:string}[];category?:string};
-export type Approval={id:string;ean:string;category:string;sku:string;variant:string;brand:string;gross:number;units:number;phrase:string;pnk?:string;option?:string;version?:number};
+export type Item=Live&{orderableAtZero?:boolean;vendor:string;web:string;option:string;images:string[];description:string;variantImage?:string|null;options?:{name:string;value:string}[];category?:string};
+export type Approval={id:string;ean:string;category:string;sku:string;variant:string;brand:string;gross:number;units:number;zeroDraft?:true;phrase:string;pnk?:string;option?:string;version?:number};
 // Only EANs individually checked in the eMAG BG catalog. Reserve a separate numeric range.
 // Pin the exact ID per variant. An overlap is a hard stop, never an update by SKU.
 export function listingId(variant:string){
@@ -213,12 +213,14 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    const title=(m?name.replace(m.from+" cm",m.to+" см"):name)+(label?", "+label:"");
    if(title.length>255)throw Error("longTitle");
    const gross=cents(v.gross),rounded=Math.round(gross*5/6),net=Math.round(rounded*6/5)===gross?rounded:Math.round(gross*500/6)/100;
-   if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100)||!Number.isSafeInteger(v.qty)||!v.qty||v.qty<1||v.qty>b.units)throw Error("commercial");
+   const zero=b.zeroDraft===true;
+   if(zero && (b.version!==2||b.pnk||v.orderableAtZero!==true||v.qty!==0||b.units!==0))throw Error("commercial");
+   if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100)||!Number.isSafeInteger(v.qty)||v.qty==null||v.qty<(zero?0:1)||v.qty>b.units||net*0.7+1e-8<Number(v.cost)*100||gross*0.7+1e-8<Number(v.cost)*120)throw Error("commercial");
    const description=descriptionFor(v);
    if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com"||!!u&&u===officialPhoto(v))||!description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(description))throw Error("content");
    const web=new URL(v.web);
    if(label)web.searchParams.set("variant",v.variant);
-   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+description:description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(Number.isInteger(net)?2:4),stock:String(v.qty)};
+   const fields:Record<string,string>={category_id:b.category,product_id:b.id,part_number:b.sku,ean:v.ean,name:title,brand:v.vendor,description:label?"<p>"+escape(label)+"</p>"+description:description,url:label?web.href:v.web,image_1:v.images[0],...(v.images[1]?{image_2:v.images[1]}:{}),sale_price:(net/100).toFixed(Number.isInteger(net)?2:4),stock:String(v.qty),handling_time:zero?'12':'1'};
    if(b.pnk)fields.part_number_key=b.pnk;
    return "<product>"+Object.entries(fields).map(([k,val])=>"<"+k+">"+escape(val)+"</"+k+">").join("")+"</product>"
  });
