@@ -58,7 +58,7 @@ export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
    }
    const offline=v.status!=="ACTIVE"||!v.online;
    if(!offline&&!Number.isSafeInteger(v.qty))return skip("Неизвестна наличност");
-   const conflict=["3227","2579","2583","2584"].includes(id)||["3560238544181","3560238338575"].includes(o.ean);
+   const conflict=["3227","2579","2583","2584","2968"].includes(id)||["3560238544181","3560238338575","3560238710432"].includes(o.ean);
    const requested=!offline&&Number(v.qty)<=0&&v.inventoryPolicy==="CONTINUE";
    const backorder=requested&&dispatchReady(v)&&m.handling===10;
    // Offer-light cannot change handling time. Require the exact eMAG setting before restocking.
