@@ -353,6 +353,21 @@ def lookup(rows, user, password, progress=None):
                 for e in matched:
                     hits[e].append(hit)
             for e, matches in hits.items():
+                if len(matches) == 1:
+                    # Expose only product information for operator review. Missing
+                    # permission flags must never authorize an offer.
+                    h = matches[0]
+                    pnk = h.get('part_number_key')
+                    name = h.get('product_name')
+                    if isinstance(pnk, str) and 1 <= len(pnk) <= 32 and pnk.isalnum():
+                        rows[e]['pnk'] = pnk
+                    if isinstance(name, str):
+                        rows[e]['marketTitle'] = name[:255]
+                    flag = h.get('allow_to_add_offer')
+                    rows[e]['permission'] = ('yes' if flag in (True, 1, '1') else
+                                             'no' if flag in (False, 0, '0') else 'unknown')
+                elif len(matches) > 1:
+                    rows[e]['permission'] = 'ambiguous'
                 if not matches:
                     rows[e]['match'] = 'new'
                 elif any(h.get('vendor_has_offer') in (True, 1, '1') for h in matches):
@@ -366,7 +381,7 @@ def lookup(rows, user, password, progress=None):
             time.sleep(.4)
 
 
-BG_CATEGORIES = "1196 58 3256 3919 1622 3644 3426 3760 4311 146 147 343 366 857 1177 1521 1523 1525 1533 1538 1540 1543 1544 1545 1549 1550 1565 1566 1567 1569 1572 1584 1585 1589 1591 1593 1597 1611 1617 1618 1620 1630 1647 1652 1658 1692 2086 2503 2555 2556 2557 2585 2837 2997 3023 3241 3417 3493 3499 3510 3513 3514 3517 3595 3596 3613 3615 3623 3627 3633 3637 3688 3743 3761 4309 4324".split()
+BG_CATEGORIES = "58 146 147 343 366 493 857 1177 1196 1198 1521 1522 1523 1524 1525 1531 1532 1533 1538 1540 1542 1543 1544 1545 1546 1548 1549 1550 1565 1566 1567 1569 1572 1584 1585 1586 1589 1591 1593 1597 1599 1611 1617 1618 1619 1620 1622 1629 1630 1632 1633 1647 1652 1657 1658 1660 1661 1676 1684 1686 1691 1692 1693 2086 2503 2555 2556 2557 2585 2837 2859 2865 2928 2930 2991 2997 3023 3025 3068 3080 3196 3241 3256 3287 3417 3426 3445 3471 3478 3479 3480 3481 3482 3483 3488 3493 3495 3497 3499 3510 3513 3514 3517 3518 3523 3588 3595 3596 3598 3601 3613 3615 3623 3627 3633 3635 3637 3638 3644 3647 3679 3681 3688 3743 3760 3761 3766 3919 4309 4310 4311 4313 4324 4325".split()
 
 def required_spec(payload, key):
     if payload.get('isError') is not False or payload.get('messages'):
@@ -394,3 +409,4 @@ def required_spec(payload, key):
                 values.append(v.strip())
         fields.append(dict(id=i, name=c['name'].strip(), values=list(dict.fromkeys(values))))
     return dict(allowed=str(row['is_allowed']) in ('1','True'), fields=fields)
+
