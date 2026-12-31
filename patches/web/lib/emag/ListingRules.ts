@@ -74,7 +74,31 @@ function officialPhoto(v:Item){
  const p=photos[v.ean];
  return p&&p.id===v.variant&&p.sku===v.sku&&v.option===p.color&&v.options?.length===1&&v.options[0].name==="Цвят"&&v.options[0].value===p.color?p.url:"";
 }
-const knownOptions:Record<string,{id:string;sku:string;option:string;label:string}>={
+const knownOptions:Record<string,{id:string;sku:string;option:string;label:string;title?:string}>={
+ // Read only the exact full model option, never infer from a partial colour.
+ "3560231010720":{"id":"53474762522891","sku":"186503M","option":"Неуточнен / Стифиращ се трапезен стол Hesperide Axant, Алуминий с принт, Лен и мед","label":"Цвят Лен и мед, алуминий с принт","title":"Градински трапезен стол Hesperide Axant, Алуминий"},
+ "3560231024406":{"id":"53474762785035","sku":"210551B","option":"Неуточнен / Трапезен стол Hesperide Oryon, Алуминий, Махагон","label":"Цвят Махагон","title":"Градински трапезен стол Hesperide Oryon, Алуминий"},
+ "3560231115777":{"id":"53474757968139","sku":"197157H","option":"Неуточнен / Парасол на стойка Hesperide Melhia, Olefin, Кафе","label":"Цвят Кафе, Olefin","title":"Градински чадър със странична стойка Hesperide Melhia"},
+ "3560231116446":{"id":"53474757705995","sku":"197159H","option":"Неуточнен / Парасол Hesperide Melhia, 4 x 3 м, Олефин, Кафе","label":"Цвят Кафе, 4 x 3 м, олефин","title":"Градински чадър със странична стойка Hesperide Melhia"},
+ "3560231116521":{"id":"53474758820107","sku":"197160H","option":"Неуточнен / Парасол Melhia Hesperide, Олефин, Кафе","label":"Цвят Кафе, олефин","title":"Градински чадър със странична стойка Hesperide Melhia Multi"},
+ "3560231139827":{"id":"53474761933067","sku":"210546A","option":"Неуточнен / за 12 души с плъзгащо удължение Hesperide Piazza, Стъкло с принт, Трюфел и кафе","label":"Цвят Трюфел и кафе, стъкло с принт, 12 места","title":"Разтегателна градинска маса Hesperide Piazza"},
+ "3560231219352":{"id":"53474772713739","sku":"207301H","option":"Неуточнен / плат, Крем","label":"Цвят Крем, плат","title":"Трапезен стол atmosphera Raven"},
+ "3560231328610":{"id":"53474762129675","sku":"210563D","option":"Неуточнен / Кръгла градинска маса Hesperide Oryon, Алуминий и стъкло, Олово","label":"Цвят Олово, със стъкло","title":"Градинска кръгла маса Hesperide Oryon, Алуминий"},
+ "3560231342814":{"id":"53474762916107","sku":"165852S","option":"Неуточнен / Шезлонг Hesperide Decima, Алуминиев, Ебен","label":"Цвят Ебен, алуминий","title":"Сгъваем шезлонг Hesperide Decima"},
+ "3560231343064":{"id":"53474761081099","sku":"205239H","option":"Неуточнен / Шезлонг с колела Hesperide Jimani, Алуминий, Ебен","label":"Цвят Ебен","title":"Сгъваем шезлонг с колелца Hesperide Jimani, Алуминий"},
+ "3560231400941":{"id":"53474762260747","sku":"196810N","option":"Неуточнен / Стол за хранене Hesperide Essentia, Алуминий, Оловен","label":"Цвят Оловен","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
+ "3560231424886":{"id":"53474761113867","sku":"205239I","option":"Неуточнен / Шезлонг Hesperide Jimani, Алуминий, Махагон","label":"Цвят Махагон","title":"Сгъваем шезлонг с колелца Hesperide Jimani, Алуминий"},
+ "3560231424923":{"id":"53474761212171","sku":"139093F","option":"Неуточнен / Лежанка Hesperide Allure, Алуминий, Тъмно кафяв","label":"Цвят Тъмнокафяв","title":"Сгъваем шезлонг Hesperide Allure Athea, Алуминий"},
+ "3560231426460":{"id":"53474762064139","sku":"205077C","option":"Неуточнен / с плъзгащо удължение за 10 души Hesperide Evasion, Алуминий с принт, Лен и махагон","label":"Цвят Лен и махагон, алуминий с принт, 10 места","title":"Разтегателна градинска маса Hesperide Evasion"},
+ "3560231426828":{"id":"53474762490123","sku":"186503T","option":"Неуточнен / Стол за хранене Hesperide Axant, Алуминий, Цвят Тъмен махагон","label":"Цвят Тъмен махагон","title":"Градински трапезен стол Hesperide Axant, Алуминий"},
+ "3560231427641":{"id":"53474762227979","sku":"196810O","option":"Неуточнен / Стол за хранене Hesperide Essentia, Алуминий, Махагон","label":"Цвят Махагон","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
+ "3560231459826":{"id":"53474762096907","sku":"205023B","option":"Неуточнен / Кръгла градинска маса Hesperide Oraclion, Алуминий, Меден дъб","label":"Цвят Меден дъб","title":"Градинска кръгла маса Hesperide Oraclion, Алуминий"},
+ "3560231471262":{"id":"53474762031371","sku":"196808F","option":"Неуточнен / Квадратна разтегателна градинска маса с автоматично удължение за 10 души Hesperide Evasion, Алуминий с принт, Лен и махагон","label":"Цвят Лен и махагон, с принт, 10 места, квадратна","title":"Разтегателна градинска маса Hesperide Evasion, Алуминий"},
+ "3560231473143":{"id":"53474758590731","sku":"171256V","option":"Неуточнен / Парасол Hesperide Manoa, 3 м, Глинен кафяв","label":"Цвят Глинен кафяв, 3 м","title":"Градински чадър със странична стойка Hesperide Manoa"},
+ "3560232729140":{"id":"53474762359051","sku":"196810C","option":"Неуточнен / Стифиращ се трапезен стол Hesperide Essentia, Алуминий, Маслинен и графит","label":"Цвят Маслинен и графит","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
+ "3560232729164":{"id":"53474762391819","sku":"196810D","option":"Неуточнен / Стифиращ се трапезен стол Hesperide Essentia, Алуминий, Тюркоазен и графит","label":"Цвят Тюркоазен и графит","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
+ "3560232729188":{"id":"53474762293515","sku":"196810E","option":"Неуточнен / Стифиращ се трапезен стол Hesperide Essentia, Алуминий, Венге и пралина","label":"Цвят Венге и пралина","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
+ "3560232729225":{"id":"53474762424587","sku":"196810G","option":"Неуточнен / Стифиращ се трапезен стол Hesperide Essentia, Алуминий, Лен и глина","label":"Цвят Лен и глина","title":"Градински трапезен стол Hesperide Essentia, Алуминий"},
  "3560231039615": {
   "id": "53474752463115",
   "sku": "174323D",
@@ -161,12 +185,13 @@ export function variantLabel(v:Item){
  if(v.option==="Default Title")return "";
  const opts=v.options;
  const known=knownOptions[v.ean];
- if(known&&known.id===v.variant&&known.sku===v.sku&&known.option===v.option&&opts?.map(o=>o.value).join(" / ")===known.option&&opts?.length===2&&opts[0].name==="Цвят"&&opts[1].name==="Модел"&&v.variantImage&&v.variantImage===v.images[0])return known.label;
+ if(known&&(!known.title||known.title===v.title)&&known.id===v.variant&&known.sku===v.sku&&known.option===v.option&&opts?.map(o=>o.value).join(" / ")===known.option&&opts?.length===2&&opts[0].name==="Цвят"&&opts[1].name==="Модел"&&v.variantImage&&v.variantImage===v.images[0])return known.label;
  if(!opts?.length||!v.option?.trim()||opts.map(x=>x.value).join(" / ")!==v.option||
   opts.some(o=>!o.value.trim()||!o.name.trim()||/[<>\u0000-\u001f]/.test(o.name+o.value)||/^(Default Title|различни|микс|асорти|неуточнен|неуточнена)$/i.test(o.value.trim())))throw Error("option");
  if(!v.variantImage||v.variantImage!==v.images[0])throw Error("photo");
  return opts.flatMap(o=>{
   if(o.name==="Модел"){
+   if(/^212701[AB]$/.test(v.sku)&&v.title==="Кутия за съхранение 5five Mix & Modul Zebra"&&o.value==="& Modul Zebra, 31x31 cm")return ["Размер 31x31 cm"];
    if(v.sku==="164017P"&&o.value==="nah, 55x55 cm"&&v.title.endsWith("Linah"))return ["Размер 55x55 cm"];
    if(v.title.toLowerCase().includes(o.value.toLowerCase()))return [];
    if(o.value.startsWith(v.title+", "))return [o.value.slice(v.title.length+2)];
@@ -184,13 +209,28 @@ export function descriptionFor(v:Item){
   return text.slice(start);
  }
  if(v.option==="Default Title")return text;
+ // This single disclosure is the entire colour-neutral description, not a variant selector.
+ if(/^155688[AICF]$/.test(v.sku)&&v.title==="Ваза atmosphera Uly, 73cm, Стъкло"&&
+    text.startsWith('<details class="disclosure disclosure--row"')&&!/<summary/i.test(text)&&
+    (text.match(/<details/gi)||[]).length===1&&text.includes("Рециклирано стъкло")&&/73\s+см/.test(text)){
+    const start=text.indexOf("<p>"),end=text.lastIndexOf("</ul>");
+    if(start>=0&&end>start)return text.slice(start,end+5);
+ }
  if(/<details\b/i.test(text)){
   const matches=Array.from(text.matchAll(/<details[^>]*>\s*<summary[^>]*>([\s\S]*?)<\/summary>([\s\S]*?)<\/details>/gi))
    .filter(m=>{
-    const names=", "+m[1].replace(/^Вариант:\s*/i,"").trim()+", ";
+    const heading=m[1].trim().replace(/&amp;/g,"&");
+    if(v.options?.length===1){
+     const key=v.options[0].name;
+     if(["Цвят","Декор"].includes(key)&&heading===key+": "+v.option)return true;
+     if(key==="Цвят"&&/^125869[XMYW]$/.test(v.sku)&&(", "+heading+", ").includes(", "+v.option+" / "+v.title+", "))return true;
+     if(key==="Цвят"&&/^146201[PDFALRK]$/.test(v.sku)&&v.title.includes("Linah, 30x50")&&(", "+heading+", ").includes(", "+v.option+" / nah, 30x50 cm, "))return true;
+     if(v.sku==="193825A"&&v.title==="Ваза atmosphera Donut, 25 cm"&&v.option==="25 cm")return heading===v.option;
+    }
+    const names=", "+heading.replace(/^Вариант:\s*/i,"").trim()+", ";
     if(names.includes(", "+v.option+", "))return true;
     return v.options?.length===2&&v.options[0].name==="Цвят"&&v.options[1].name==="Материал"&&
-      names.includes(", "+v.options[0].value+", ")&&(m[2].toLowerCase().includes(v.options[1].value.toLowerCase())||
+      names.includes(", "+v.options[0].value+", ")&&((v.title==="Трапезен стол atmosphera Tyka"&&/^131255[AGHI]$/.test(v.sku)&&["Шенил","Полиестер"].includes(v.options[1].value))||m[2].toLowerCase().includes(v.options[1].value.toLowerCase())||
        v.options[1].value==="Метал"&&/изработен[аои]? от (?:висококачествена )?стомана/i.test(m[2]));
    });
   if(matches.length!==1)throw Error("option");
