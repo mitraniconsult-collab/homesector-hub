@@ -25,6 +25,18 @@ export async function POST(req:Request){
  }
  if(action==="catalog"){
   const s=await discover();
+  const newRows=s.rows.filter(x=>x.match==="new");
+  const categoryCounts:Record<string,number>={};
+  for(const x of newRows){
+   const key=classify(x,x.brand)||"missing";
+   categoryCounts[key]=(categoryCounts[key]||0)+1;
+  }
+  const pages=Math.ceil(s.rows.length/size);
+  const summary=Array.from({length:pages},(_,i)=>{
+   const group=s.rows.slice(i*size,(i+1)*size);
+   return {fresh:group.filter(x=>x.match==="new"&&supported(x)).length,
+    attach:group.filter(x=>x.match==="attach").length};
+  });
   const rows=s.rows.slice(page*size,(page+1)*size);
   const candidates=rows.filter(supported);
   const info=new Map<string,import("@/lib/emag/Characteristics").Result>();
@@ -43,8 +55,8 @@ export async function POST(req:Request){
     checks.set(e.ean,e.b?(row&&e.b.units===row.qty&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
-  return out({...s,schemas,page,pages:Math.ceil(s.rows.length/size),remaining:s.rows.length,
-    newCount:s.rows.filter(x=>x.match==="new").length,backorders:s.rows.filter(x=>x.qty===0).length,
+  return out({...s,schemas,page,pages,summary,categoryCounts,remaining:s.rows.length,
+    newCount:newRows.length,holdCount:s.rows.filter(x=>x.match==="hold").length,backorders:s.rows.filter(x=>x.qty===0).length,
     attachCount:s.rows.filter(x=>x.match==="attach").length,rows:rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
