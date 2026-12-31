@@ -1,3 +1,6 @@
+import {verified11} from "./Verified11";
+import {verified12} from "./Verified12";
+import {verified10} from "./Verified10";
 import {verified9} from "./Verified9";
 import {verified8} from "./Verified8";
 import {verified7} from "./Verified7";
@@ -572,7 +575,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
- const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??verified9[p.ean]??verified8[p.ean]):undefined;
+ const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??verified8[p.ean]??verified9[p.ean]??verified10[p.ean]??verified11[p.ean]??verified12[p.ean]):undefined;
  const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
@@ -726,9 +729,22 @@ export function attributes(category:string,p:Product,description:string,schemas:
   if(sourceValue&&!official&&schema?.allowed&&values.includes(sourceValue)&&!/<details\b/iu.test(description)){
    // The supplier record already matched the full variant and category.
    // Resolve only reviewed descriptions of the same fact or a different dimension.
-   const reviewed=p.ean&&(verified6[p.ean]===evidence||verified7[p.ean]===evidence||verified9[p.ean]===evidence);
+   const reviewed=p.ean&&evidence&&verified4[p.ean]!==evidence&&verified5[p.ean]!==evidence;
    if(reviewed&&candidates.size){
     const equivalents:Record<string,string[]>={
+     "147/6372/Алуминий":["пресован алуминий"],
+     "1691/6372/Инокс":["неръждаема стомана 430"],
+     "3633/6372/Стъкло":["закалено стъкло"],
+     "1589/6372/Памук":["дишащ памучен воал за меко падане и приятен допир."],
+     "343/6372/Дърво":["дърво манго (manguier)"],
+     "4324/6372/Бамбук":["сертифициран fsc бамбук"],
+     "3426/6372/Растителни влакна":["тръстика"],
+     "3598/6372/Смола":["резин"],
+     "3023/5401/Бежов":candidates.has("бежов")?["наличен в различни варианти"]:[],
+     "2086/6372/ABS":["abs пластмас","abs пластмаса"],
+     "1565/6372/Стъкло":["висококачествено стъкло","рециклирано стъкло"],
+     "1692/6372/Полиестер":["микрофибър (жакард)","микрофибър с жакардова обработка","жакард"],
+     "1566/5401/Слонова кост":["екрю (ivoire)"],
      "1652/8071/Ръчно":["ръчна"],
      "4309/6160/С ластик":["чаршаф с ластик"],
      "4309/6160/Без ластик":["чаршаф за единично легло"],
