@@ -408,6 +408,91 @@ const expandedRules:[string,string[],RegExp][]=[
  ["3510",["Night Lights & Ambient Lighting"],/^висяща лампа/iu],
  ["2503",["Suitcase Travel Sets"],/куфар/iu]
 ];
+// Product descriptions, including indoor use for misclassified Shopify outdoor furniture,
+// checked by exact model. A different SKU, title or taxonomy needs fresh review.
+const confirmedLeaf:Record<string,[string,string,string,string]>={"3560231013653":["210387","Памучна лампа atmosphera Oda, Батерии, 17 cm, Бяла","Night Lights & Ambient Lighting","3514"],
+ "3560231068998":["202613D","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231069018":["202613E","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231095161":["207182A","Чаша Secret De Gourmet Wonja, 440 мл","Drinkware","1619"],
+ "3560231095185":["207182B","Чаша Secret De Gourmet Wonja, 440 мл","Drinkware","1619"],
+ "3560231099619":["207182C","Чаша Secret De Gourmet Wonja, 440 мл","Drinkware","1619"],
+ "3560231104375":["202613C","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231109561":["203481A","Висока оребрена чаша Secret De Gourmet Ema, 430 мл","Drinkware","1622"],
+ "3560231109585":["203481B","Висока оребрена чаша Secret De Gourmet Ema, 430 мл","Drinkware","1622"],
+ "3560231153601":["212227A","Чаша Secret de Gourmet Kate, 340 мл","Drinkware","1619"],
+ "3560231153779":["212227B","Чаша Secret de Gourmet Kate, 340 мл","Drinkware","1619"],
+ "3560231162573":["213768","LED лампа atmosphera Oceania, Стъкло, Синя, 14.5 cm","Night Lights & Ambient Lighting","3514"],
+ "3560231162580":["213767","LED лампа atmosphera Fleur, Стъкло, Зелена, 16 cm","Night Lights & Ambient Lighting","3514"],
+ "3560231168964":["212120B","Чаша Secret de Gourmet Umami, 310 мл","Drinkware","1619"],
+ "3560231168988":["212120C","Чаша Secret de Gourmet Umami, 310 мл","Drinkware","1619"],
+ "3560231169008":["212120D","Чаша Secret de Gourmet Umami, 310 мл","Drinkware","1619"],
+ "3560231201333":["221643","LED лампа atmosphera Marika, Стъкло, Крем, 24 cm","Night Lights & Ambient Lighting","3514"],
+ "3560231227425":["213126","Кафе маса atmosphera Hercyna, Стъкло и орех, Ø45 cm","Outdoor Tables","1538"],
+ "3560231230364":["196528D","Чаша Secret De Gourmet Lya, 200 ml","Drinkware","1619"],
+ "3560231230401":["196527E","Чаша Secret de Gourmet Lya, 300 мл","Drinkware","1619"],
+ "3560231230425":["196527F","Чаша Secret de Gourmet Lya, 300 мл","Drinkware","1619"],
+ "3560231230449":["196528E","Чаша Secret De Gourmet Lya, 200 ml","Drinkware","1619"],
+ "3560231232481":["214292A","Фотьойл atmosphera Astor, Шенил, Амбър","Outdoor Chairs","3688"],
+ "3560231233259":["213128","Кафе маса atmosphera Douglass, Гланц, Бургундско, Ø80 cm","Outdoor Tables","1538"],
+ "3560231233341":["202613F","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231233389":["202613H","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231233402":["202613I","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231233426":["202613J","Градинска лампа atmosphera Cody, Метал, 37 cm","Lighting","3514"],
+ "3560231233587":["196527G","Чаша Secret de Gourmet Lya, 300 мл","Drinkware","1619"],
+ "3560231233600":["196528G","Чаша Secret De Gourmet Lya, 200 ml","Drinkware","1619"],
+ "3560231235000":["213132","Кафе маса atmosphera Shelty Totem, Масивно дърво манго, Ø38 cm","Outdoor Tables","1538"],
+ "3560231238025":["213118A","Кръгла кафе маса atmosphera Plump, Ø40 cm","Outdoor Tables","1538"],
+ "3560231241308":["217218","Комплект 6 чаши Secret de Gourmet Lunis, Newbone, Златист, 10 cl","Tumblers","1619"],
+ "3560231248260":["214270A","Въртящ се фотьойл atmosphera Fiva, Букле, Бежов","Outdoor Chairs","3688"],
+ "3560231248550":["217865","Чаша Secret de Gourmet Nippon Line, 320 ml, Асорти","Tumblers","1619"],
+ "3560231248628":["217855","Чаша Secret de Gourmet Nyero, 36 cl, асорти","Tumblers","1619"],
+ "3560231248789":["196527D","Чаша Secret de Gourmet Lya, 300 мл","Drinkware","1619"],
+ "3560231301378":["213166","Кафе маса atmosphera Nagda, Манго дърво и травертин, Ø100 cm","Outdoor Tables","1538"],
+ "3560231304812":["213155","Кафе маса atmosphera Douglass, Гланц, 110 x 60 cm, Бежова","Outdoor Tables","1538"],
+ "3560231316969":["213127","Кафе маса atmosphera Ambra, Стъкло амбър, Ø80 cm","Outdoor Tables","1538"],
+ "3560231319137":["214267C","Фотьойл atmosphera Elyon","Outdoor Chairs","3688"],
+ "3560231319151":["214267A","Фотьойл atmosphera Elyon","Outdoor Chairs","3688"],
+ "3560231319472":["214293A","Фотьойл atmosphera Luvia, Шенил","Outdoor Chairs","3688"],
+ "3560231319496":["214267B","Фотьойл atmosphera Elyon","Outdoor Chairs","3688"],
+ "3560231326838":["213190","Кафе маса atmosphera, Алуминий, Ø36.5 см, Златиста","Outdoor Tables","1538"],
+ "3560231330026":["213195A","Холна масичка atmosphera Maya Totem, Метал","Outdoor Tables","1538"],
+ "3560231330057":["213195B","Холна масичка atmosphera Maya Totem, Метал","Outdoor Tables","1538"],
+ "3560231330071":["213195C","Холна масичка atmosphera Maya Totem, Метал","Outdoor Tables","1538"],
+ "3560231334116":["214293B","Фотьойл atmosphera Luvia, Шенил","Outdoor Chairs","3688"],
+ "3560231340070":["212279","Комплект 4 чаши Secret de Gourmet Lunis, Златни, 540 мл","Tumblers","1622"],
+ "3560231340186":["212283","Коктейлни чаши Secret de Gourmet Lundi, Комплект 2 бр., Злато, 25 cl","Tumblers","1622"],
+ "3560231340506":["213118B","Кръгла кафе маса atmosphera Plump, Ø40 cm","Outdoor Tables","1538"],
+ "3560231340520":["213118C","Кръгла кафе маса atmosphera Plump, Ø40 cm","Outdoor Tables","1538"],
+ "3560232980077":["196528A","Чаша Secret De Gourmet Lya, 200 ml","Drinkware","1619"],
+ "3560233546579":["205960","LED неонова лампа atmosphera Good Vibes, Розова, 40.5 cm","Night Lights & Ambient Lighting","3514"],
+ "3560233589378":["210312","LED лампа atmosphera Rico, Доломит, 19.5 cm","Night Lights & Ambient Lighting","3514"],
+ "3560233823526":["145418J","Чаша Secret De Gourmet Colorama, 380 мл","Drinkware","1619"],
+ "3560238384367":["145418I","Чаша Secret De Gourmet Colorama, 380 мл","Drinkware","1619"],
+ "3560238636619":["210333","Лава лампа atmosphera Sky Lounge, Ефект торнадо, Сребрист, 36.5 cm","Night Lights & Ambient Lighting","3514"],
+ "3560238922330":["145418C","Чаша Secret De Gourmet Colorama, 380 мл","Drinkware","1619"],
+ "3560238922347":["145418B","Чаша Secret De Gourmet Colorama, 380 мл","Drinkware","1619"],
+ "3560238922408":["145418F","Чаша Secret De Gourmet Colorama, 380 мл","Drinkware","1619"]};
+const additional:typeof expandedRules=[
+ ["4313",["Outdoor Kitchens"],/^Външен шкаф Hesperide Ironia/iu],
+ ["1521",["Outdoor Kitchens"],/^(?:(?!BBQ).*модул.*за външна кухня|кухненски остров|външна кухня с пергола) Hesperide/iu],
+ ["1691",["Flatware Sets"],/^Комплект прибори Secret de Gourmet/iu],
+ ["1661",["Flatware Sets","Grill Grates"],/^(?:Комплект барбекю прибори|Решетка за барбекю|Двойна скара за барбекю) NEKA/iu],
+ ["2865",["Wall Paneling","Decorative Panels"],/^(?:Акустичен декоративен стенен панел atmosphera Colva|(?:Ламперия|Панели за (?:стена|ламперия)) atmosphera Beny)/iu],
+ ["2837",["Tall Bathroom Cabinets"],/^(?:Висок стенен шкаф|(?:Висока )?Колона) /iu],
+ ["3596",["Household Storage Containers"],/^Керамичен буркан /iu],
+ ["4311",["Bedding Sets"],/^Калъфка за възглавница-болстер /iu],
+ ["1692",["Bedding Sets"],/^Детско двулицево спално бельо /iu],
+ ["343",["Picture Frames"],/^Рамка за снимка /iu],
+ ["3514",["Table Lamps"],/^Настолна LED неонова лампа /iu],
+ ["3517",["Table Lamps","Floor Lamps"],/^(?:Соларна|Слънчева) лампа /iu],
+ ["3523",["String Lights"],/^LED лента /iu],
+ ["3479",["String Lights"],/^Гирлянд с LED светлини Feeric/iu],
+ ["4325",["Outdoor Furniture Covers"],/^Защитно покривало .*за (?:наредени столове|стол|диван)(?:,| |$)/iu],
+ ["1676",["Plant Stands"],/Поставка за растение|стойки за растения/iu],
+ ["1572",["Home Fragrances"],/^Дифузер за етерични масла /iu],
+ ["1686",["Serving Spoons"],/^(?:Лъжица|Комплект 2 лъжици за салата) .*Дърво/iu],
+ ["3483",["Seasonal & Holiday Decorations","Holiday Ornaments"],/^(?:Коледен елен|Коледна декорация елен|Дядо Коледа с LED светлини|Снежна топка с осветление|Коледен влак) Feeric/iu]
+];
 export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
@@ -426,6 +511,11 @@ export function classify(v:{title:string;category?:string;ean?:string;sku?:strin
  const result=rules.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t));
  if(!result.length)result.push(...extraRules.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t)));
  if(!result.length)result.push(...expandedRules.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t)));
+ if(!result.length){
+  const pair=confirmedLeaf[v.ean||""];
+  if(pair&&pair[0]===v.sku&&pair[1]===t&&pair[2]===leaf)return pair[3];
+  result.push(...additional.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t)));
+ }
  if(result.length!==1)return "";
  const id=result[0][0];
  if(id==="1569"&&/LED|електри|батери|поставка|свещник/i.test(t))return "";
