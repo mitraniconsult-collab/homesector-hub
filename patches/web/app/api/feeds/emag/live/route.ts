@@ -60,6 +60,47 @@ export async function POST(req:Request){
     if(JSON.stringify(previous)!==body.get("previous"))throw Error("stale");
     await save("dispatch-bg",list);return reply({ok:true});
   }
+  if(act==="append"){
+    // Append only newly confirmed active 3P offers. Do not renew price verification or
+    // change the pins/terms of any existing entry, even if its stock has changed.
+    const scope=await read<Scope>("scope"),prior=await read<Audit>("audit");
+    if(!scope?.snapshot||!scope.prices||scope.zeroOnly||!prior?.snapshot||scope.stamp!==prior.stamp||
+       scope.time!==prior.time||Number(body.get("time"))!==scope.time||Date.now()-scope.time>7*86400000||
+       Number(body.get("count"))!==Object.keys(scope.pins).length)throw Error("stale");
+    const additions=JSON.parse(String(body.get("additions")));
+    if(!Array.isArray(additions)||!additions.length||additions.length>50)throw Error("format");
+    const registry=await read<{offers:Offer[]}>("offer-registry");
+    if(!registry?.offers?.length)throw Error("registry");
+    const known=[...registry.offers,...prior.snapshot,...scope.snapshot];
+    const raw:string[][]=[],variants=new Map<string,string>();
+    for(const entry of additions){
+     if(!Array.isArray(entry)||entry.length!==10||entry.some(x=>typeof x!=="string"||!x.trim()||x!==x.trim()))throw Error("format");
+     const [id,ean,pnk,sku,variant,stock,sale,min,max,fee]=entry;
+     if(!valid(ean)||!/^\d{1,15}$/.test(id)||!/^\d{9,19}$/.test(variant)||!/^([A-Z0-9]){6,20}$/.test(pnk)||
+       !/^[1-9]\d{0,3}$/.test(stock)||!/^\d+(?:\.\d{1,2})?$/.test(fee)||!(+fee>0&&+fee<100)||
+       variants.has(ean)||Object.values(scope.pins).includes(variant)||[...variants.values()].includes(variant)||
+       known.some(o=>o.offerId===id||o.ean===ean||o.pnk===pnk||o.sku.toUpperCase()===sku.toUpperCase()))throw Error("identity");
+     variants.set(ean,variant);known.push({offerId:id,ean,pnk,sku,status:"1"});
+     raw.push([pnk,ean,id,sale,"0.2","1","EUR",stock,min,max,"0",stock,"0","3P",sku,"1"]);
+    }
+    const {meta,snapshot}=validateRows(raw);
+    meta.forEach((v,i)=>{v.fee=Number(additions[i][9])});
+    const fresh=await audit(meta,undefined,snapshot);
+    if(fresh.stamp!==scope.stamp||fresh.rows.length!==raw.length||fresh.rows.some((r,i)=>
+      r.id!==meta[i].id||r.variant!==variants.get(r.ean)||r.target!==meta[i].stock||r.exact!==meta[i].exact||
+      r.reason!=="Запазена цена eMAG"||!r.gross||Math.round(Number(r.exact)*120)!==Math.round(r.gross*5/4)))throw Error("stale");
+    const pins={...scope.pins},prices={...scope.prices};
+    for(const r of fresh.rows){pins[r.id]=r.variant;prices[r.id]=r.exact!}
+    const updated:Scope={...scope,pins,prices,meta:[...scope.meta,...meta],snapshot:[...scope.snapshot,...snapshot]};
+    const log:Audit={...prior,count:prior.count+raw.length,active:prior.active+raw.length,meta:[...prior.meta,...meta],
+      snapshot:[...prior.snapshot,...snapshot],rows:[...prior.rows,...fresh.rows]};
+    if(JSON.stringify(scope)!==JSON.stringify(await read<Scope>("scope"))||
+       JSON.stringify(prior)!==JSON.stringify(await read<Audit>("audit")))throw Error("stale");
+    await save("audit-"+prior.time+"-append-"+Object.keys(pins).length,log);
+    await save("scope",updated);
+    await save("audit",log);
+    return reply({ok:true});
+  }
   if(act==="stop"){await save("scope",null);return reply({ok:true})}
   if(act==="enable"){
     const a=await read<Audit>("audit");

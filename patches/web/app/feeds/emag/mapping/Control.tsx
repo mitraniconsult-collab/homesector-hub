@@ -1113,6 +1113,7 @@ function NewBatch(){
  </details>
 }
 export default function Control(){
+ const [additions,addRows]=useState("");
  const [proof,writeProof]=useState("");
  const [info,setInfo]=useState<{dispatch?:{ean:string;sku:string;until:number}[];audit?:Audit;enabled:number;last?:{time:number;count:number;skipped:number;held?:Decision[];expired?:boolean;scopeTime?:number;rows:Decision[]}}>({enabled:0});
  const [err,error]=useState(""),[busy,set]=useState(false),[filter,f]=useState(""),[q,search]=useState(""),[show,last]=useState(false);
@@ -1131,8 +1132,13 @@ export default function Control(){
     if(!window.confirm("Потвърждавам, че за всеки посочен вариант можем да предадем 3 бр. до 10 дни. Да заменя целия списък?"))return;
     data.set("proof",proof);data.set("previous",JSON.stringify(info.dispatch??[]));
    }
+   if(action==="append"){
+    if(!window.confirm("Потвърждавам новите оферти в eMAG, цените и срока. Да ги добавя към синхронизацията?"))return;
+    data.set("count",String(info.enabled));data.set("additions",additions);
+   }
    if(action==="audit"){if(file)data.set("file",file);else if(manual.trim())data.set("manual",manual.trim())}
    const r=await fetch(path,{method:"POST",body:data}),x=await r.json();if(!r.ok)throw Error(x.error);
+   if(action==="append")addRows("");
    await reload();last(false);f("");search("")
   }catch(e){error(e instanceof Error?e.message:"Неуспешна заявка")}finally{set(false)}
  }
@@ -1151,6 +1157,11 @@ export default function Control(){
  {info.last?.held?.length ? <details><summary>Пропуснати оферти при последното подаване ({info.last.held.length})</summary>
  <div style={{overflow:"auto",maxHeight:320}}><table><thead><tr>{["№","EAN","Продукт","Причина","BG бр.","Shopify €","Нетна цел","Мин.","Макс."].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{info.last.held.map(r=><tr key={r.id}>{[r.id,r.ean,r.title,r.reason,r.qty,fmt(r.gross),fmt(r.net),fmt(r.min),fmt(r.max)].map((x,i)=><td key={i}>{x??"—"}</td>)}</tr>)}</tbody></table></div></details>:null}
  <label>Експорт от eMAG до 4 часа · XLSX с цени, лимити и наличности <input type="file" accept=".xlsx" onChange={e=>choose(e.target.files?.[0]||null)}/></label>
+ <details><summary>Добавяне на нови потвърдени оферти към №1751</summary>
+ <p>Само за току-що записани активни 3P оферти в EUR при 20% ДДС, положителна местна наличност, без други активни продавачи, 1 ден обработка и Shopify +25%. Съществуващите записи и срокът за цените се запазват.</p>
+ <p>JSON масив от редове с текстови полета в ред ID, EAN, PNK, код в eMAG, ID на вариант в Shopify, бройки, нетна цена, минимум, максимум, комисиона в проценти. Потвърдете EAN, модел и склад в двете системи преди запис.</p>
+ <textarea aria-label="Нови проверени оферти" value={additions} onChange={e=>addRows(e.target.value)}/>
+ <button className="btn" disabled={busy||!additions.trim()||!info.enabled} onClick={()=>send("append")}>Добави след сверка с Shopify</button></details>
  <details><summary>Ръчна сверка на проверени оферти</summary><p>Пълният експорт XLSX служи и за проверка на новите идентификатори. За прехвърляне на целия експорт се поддържа и формат emag-bg-offers-v1. След 15-те полета може да се добавят срок в дни, проверена позиция 1/1 или друга, комисиона и време на проверката в милисекунди. При кампания не въвеждайте позиция за автоматична надценка. За ръчна проверка по текущия регистър използвайте JSON масив от редове [ID, EAN, PNK, бройки, нетна цена, минимум, максимум, основна цена, комисиона %, позиция]. Въведете само активни оферти 3P с 20% ДДС в EUR. Файлът има предимство.</p><textarea aria-label="Проверени оферти" style={{width:"100%"}} value={manual} onChange={e=>paste(e.target.value)}/></details>
  <div><button className="btn primary" disabled={busy} onClick={()=>send("audit")}>{busy?"Проверявам…":file||manual?"Свери с Shopify":"Прочети Shopify без импорт"}</button> <button className="btn" disabled={busy} onClick={()=>reload().catch(e=>error(e.message))}>Обнови резултата</button></div>
  {err&&<p role="alert">{err}</p>}
