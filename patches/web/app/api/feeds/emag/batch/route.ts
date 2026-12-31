@@ -4,7 +4,7 @@ import {hasMarginFloor} from "@/lib/emag/ListingRules";
 import {classify} from "@/lib/emag/Categories";
 import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=120;
-type Staged={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string};
+type Staged={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;missing?:string[]};
 type Stage={key:string;finished:number;total:number;parts:Record<string,Staged[]>};
 const digest=(rows:{ean:string;variant:string;brand:string;category:string;title:string;sku:string;qty:number;match?:string}[])=>createHash("sha256").update(JSON.stringify(rows.map(v=>[v.ean,v.variant,v.sku,v.qty,v.match,classify(v,v.brand)]))).digest("hex");
 
@@ -75,7 +75,9 @@ export async function POST(req:Request){
     if(e.b)units.set(e.ean,e.b.units);
     if(e.b?.option)options.set(e.ean,e.b.option);
     checks.set(e.ean,e.b?(row&&sameStock(e.b,row.qty)&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
-    if(staging&&row)staged.push({ean:row.ean,variant:row.variant,sku:row.sku,category:classify(row,row.brand),units:e.b?.units,gross:e.b?.gross,check:checks.get(row.ean)||"invalid",label:e.b?.option});
+    if(staging&&row)staged.push({ean:row.ean,variant:row.variant,sku:row.sku,category:classify(row,row.brand),units:e.b?.units,gross:e.b?.gross,check:checks.get(row.ean)||"invalid",label:e.b?.option,
+     missing:checks.get(row.ean)==="deferred"?[...(e.reviewReason?[e.reviewReason]:[]),
+       ...(e.details?.fields?.length?e.details.fields.filter(f=>!f.value).map(f=>f.name):["Липсва схема за проверка"])]:undefined});
    }
   }
   if(staging){
@@ -90,17 +92,18 @@ export async function POST(req:Request){
     newCount:newRows.length,holdCount:s.rows.filter(x=>x.match==="hold").length,backorders:s.rows.filter(x=>x.qty===0).length,
     attachCount:s.rows.filter(x=>x.match==="attach").length,rows:rows.map(x=>({...x,units:units.get(x.ean),supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
  }
- if(action==="auto"||action==="staged"){
+ const dry=action==="preflight";
+ if(action==="auto"||action==="staged"||dry){
   const prev=await read<Batch>("listing-queue");
-  if(prev?.until)return out({error:"Има неприключена партида."},409);
-  if(cooling(prev))return waitMessage();
+  if(!dry&&prev?.until)return out({error:"Има неприключена партида."},409);
+  if(!dry&&cooling(prev))return waitMessage();
   const s=await discover();
   if(!("lookup" in s)||s.lookup!=="verified")return out({error:"Няма потвърдена сверка с eMAG."},409);
   if(!Array.isArray(codes)||!codes.length||codes.length>size||new Set(codes).size!==codes.length||s.finished!==finish)
     return out({error:"Опреснете каталога и изберете проверена партида."},409);
-  const saved=action==="staged"?await read<Stage>("listing-stage"):null;
-  const pool=action==="staged"?s.rows:s.rows.slice(page*size,(page+1)*size);
-  if(action==="staged"&&(!saved||saved.finished!==s.finished||saved.key!==key||digest(s.rows)!==key))return out({error:"Проверете отново списъка."},409);
+  const saved=(action==="staged"||dry)?await read<Stage>("listing-stage"):null;
+  const pool=(action==="staged"||dry)?s.rows:s.rows.slice(page*size,(page+1)*size);
+  if((action==="staged"||dry)&&(!saved||saved.finished!==s.finished||saved.key!==key||digest(s.rows)!==key))return out({error:"Проверете отново списъка."},409);
   const selected=pool.filter(x=>x.match==="new"&&supported(x)&&codes.includes(x.ean));
   if(selected.length!==codes.length)return out({error:"Променени кандидати. Опреснете каталога."},409);
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
@@ -113,6 +116,12 @@ export async function POST(req:Request){
     const v=prior.get(b.ean),e=x.entries.find(y=>y.ean===b.ean);
     return !v||v.variant!==b.variant||v.sku!==b.sku||v.category!==b.category||v.units!==b.units||v.gross!==b.gross||v.label!==b.option||v.check!=="ok"||!e?.details?.ready||e.reviewReason;
    }))return out({error:"Сменени условия, опции или характеристики. Проверете пак."},409);
+  }
+  if(dry){
+   if(!x.xml||new Set(items.map(b=>b.category)).size!==1)return out({error:"Изберете само една категория за пробата."},409);
+   return out({count:items.length,bytes:new TextEncoder().encode(x.xml).length,zero:items.filter(b=>b.units===0).length,
+    rows:items.map((b,i)=>[b.ean,b.sku,b.id,b.category,b.phrase,b.option,b.units,b.handlingDays,b.gross,
+     x.entries[i].details?.fields?.map(f=>[f.id,f.name,f.value])])});
   }
   const latest=await read<Batch>("listing-queue");
   if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
