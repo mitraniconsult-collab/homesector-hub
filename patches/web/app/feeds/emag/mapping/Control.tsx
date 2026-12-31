@@ -1,4 +1,5 @@
 "use client";
+import Staging from "./Staging";
 import {useEffect,useState} from "react";
 import {categoryLabels} from "@/lib/emag/Categories";
 import type {Decision} from "@/lib/emag/LiveRules";
@@ -35,7 +36,7 @@ function DraftReview({created}:{created:number}){
  {rows.length>0&&<button className="btn" onClick={()=>exportDetails(rows)}>Експорт за проверка</button>}
  {rows.map(x=><div key={x.ean}>№{x.id} · {x.title} · {x.ean} {x.error&&" · "+x.error}{["3560233794765","3560231336684"].includes(x.ean)&&<p>Преди публикуване потвърдете категорията за резервен филтър против миризми за кош.</p>}{x.ean==="3560232745560"&&<p>Преди публикуване сверете ширината на пейката (26 или 27 см).</p>}<Fields spec={x.details}/></div>)}</div>
 }
-type Selection={codes:string[];page:number;finish?:number};
+type Selection={key?:string;codes:string[];page:number;finish?:number};
 type CatalogData={page:number;holdCount?:number;categoryCounts?:Record<string,number>;summary?:{fresh:number;attach:number}[];pages?:number;checked?:number;toCheck?:number;remaining?:number;newCount?:number;attachCount?:number;backorders?:number;schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;units?:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;emagGross?:number;supported:boolean}[]};
 // Manual eMAG.bg EAN search, 2026-12-30. Informational only, never attach by title.
 const reviewLabels={access:"Необходим достъп",candidate:"Кандидат за оферта",review:"Свери варианта",conflict:"Конфликт на продукта"} as const;
@@ -1018,11 +1019,11 @@ function Catalog({start,disabled}:{start:(selection:Selection)=>void;disabled:bo
  <p>Брой преди проверката за цена, снимки, вариант и характеристики на всяка страница.</p>
  {Object.entries(data.categoryCounts).sort((a,b)=>b[1]-a[1]).map(([id,count])=><div key={id}>{id==="missing"?"Без категория":id+" · "+categoryLabels[id]} · {count}</div>)}
  </details>}
- {data.summary&&data.summary.length>1&&<label>Преглед на страница <select aria-label="Страница в каталога" disabled={disabled} value={page} onChange={e=>turn(Number(e.target.value))}>
+ {data.summary&&data.summary.length>1&&<label>Преглед на страница <select aria-label="Страница в каталога" value={page} onChange={e=>turn(Number(e.target.value))}>
  {data.summary.map((group,i)=><option key={i} value={i}>{i+1} · {group.fresh} нови с категория · {group.attach} без оферта</option>)}
  </select></label>}
  <p>Обработка за наличните · 1 ден. При Continue selling · 10 дни и 3 бр. само при потвърден срок за предаване. Без потвърждение черновата остава с 0 бр. Срокът важи след свързване на handling_time в eMAG.</p>
- <div><button className="btn" disabled={disabled||page===0} onClick={()=>turn(page-1)}>Предишна</button> Страница {page+1} от {data.pages||1} <button className="btn" disabled={disabled||page+1>=(data.pages||1)} onClick={()=>turn(page+1)}>Следваща</button></div>
+ <div><button className="btn" disabled={page===0} onClick={()=>turn(page-1)}>Предишна</button> Страница {page+1} от {data.pages||1} <button className="btn" disabled={page+1>=(data.pages||1)} onClick={()=>turn(page+1)}>Следваща</button></div>
  <p>На тази страница · {data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · Преминали проверките в Hub · {data.rows.filter(x=>x.check==="ok").length} · Нови продукти · {data.lookup==="verified"?data.rows.filter(x=>x.match==="new").length:"неизвестно"} · Нови за импорт като чернови · {data.lookup==="verified"?pending.length:"неизвестно"} · От тях за допълване или сверка · {data.lookup==="verified"?pending.filter(x=>x.check==="deferred").length:"неизвестно"} · За добавяне на оферта · {data.lookup==="verified"?data.rows.filter(x=>x.match==="attach").length:"неизвестно"}</p>
  {data.schemas&&<details><summary>Допустими стойности по категории в eMAG</summary>
  {Object.entries(data.schemas).filter(([id])=>data.rows.some(x=>x.emag===id)).map(([id,s])=><details key={id}><summary>{id} · {categoryLabels[id]}</summary>
@@ -1080,7 +1081,7 @@ function NewBatch(){
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
- const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,key:selection?.key,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
  if(action==="retryRejected"&&q.changes){
   if(prices)throw Error("Междувременно цените се промениха. Проверете отново.");
@@ -1098,6 +1099,7 @@ function NewBatch(){
  {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <p>Масовият импорт №1752 включва и чернови с непълни характеристики, размери за сверка или изрично обозначен асортимент. След импорта попълнете липсващите полета и проверете GPSR преди публикуване.</p>
  {active&&<DraftReview key={active.created} created={active.created}/>}
+ <Staging locked={!!active||busy} start={selection=>void submit("staged",undefined,selection)}/>
  <Catalog disabled={!!active||busy} key={active?.created||0} start={selection=>void submit("auto",undefined,selection)}/>
  {active&&active.until<=Date.now()&&<button className="btn" disabled={busy} onClick={()=>{
   if(window.confirm("Проверих отчета на eMAG за тази партида. Всички продукти са отхвърлени и няма приети редове. Да проверя отново същите продукти и да отворя XML за 4 часа? След това сверете категориите преди нов импорт."))void submit("retryRejected")
