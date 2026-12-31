@@ -256,7 +256,8 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    const label=variantLabel(v);
    if(label!==(b.option||""))throw Error("option");
    // Suppress the incomplete suffix in Shopify for Olia. Never infer a diameter.
-   const name=v.variant==="53094796230923"&&v.sku==="103134H"&&v.title==="Свещ без аромат atmosphera Olia, Топка, Диаметър 1"?v.title.replace(", Диаметър 1",""):v.title;
+   const olia:Record<string,string>={"53094796230923":"103134H","53094796067083":"103133","53094796198155":"103134G","53094796132619":"103134","53094796329227":"103136","53094796099851":"103134B"};
+   const name=olia[v.variant]===v.sku&&v.title==="Свещ без аромат atmosphera Olia, Топка, Диаметър 1"?v.title.replace(", Диаметър 1",""):v.title;
    const m=mirrorSpec(v);
    const title=(m?name.replace(m.from+" cm",m.to+" см"):name)+(label?", "+label:"");
    if(title.length>255)throw Error("longTitle");
