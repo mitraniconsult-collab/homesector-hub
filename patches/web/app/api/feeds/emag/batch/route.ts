@@ -4,7 +4,7 @@ import {hasMarginFloor} from "@/lib/emag/ListingRules";
 import {classify} from "@/lib/emag/Categories";
 import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=120;
-type Staged={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;missing?:string[]};
+type Staged={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;attributes?:[number,string[]][];missing?:string[]};
 type Stage={key:string;finished:number;total:number;parts:Record<string,Staged[]>};
 const digest=(rows:{ean:string;variant:string;brand:string;category:string;title:string;sku:string;qty:number;match?:string}[])=>createHash("sha256").update(JSON.stringify(rows.map(v=>[v.ean,v.variant,v.sku,v.qty,v.match,classify(v,v.brand)]))).digest("hex");
 
@@ -38,7 +38,8 @@ export async function POST(req:Request){
   const parts=stage?.finished===s.finished&&stage.key===key?stage.parts:{};
   const rows=s.rows.map(v=>({ean:v.ean,sku:v.sku,variant:v.variant,title:v.title,brand:v.brand,leaf:v.category.split(" > ").pop(),qty:v.qty,match:v.match,category:classify(v,v.brand),
    pnk:v.pnk,marketTitle:"marketTitle" in v?v.marketTitle:undefined,permission:"permission" in v?v.permission:undefined}));
-  return out({key,finish:s.finished,parts,rows});
+  const display=Object.fromEntries(Object.entries(parts as Stage["parts"]).map(([k,arr])=>[k,arr.map(({ean,check,label,missing,units,gross,attributes})=>({ean,check,label,missing,units,gross,attributes}))]));
+  return out({key,finish:s.finished,parts:display,rows});
  }
  if(action==="catalog"||action==="stage"){
   const s=await discover();
@@ -78,6 +79,7 @@ export async function POST(req:Request){
     if(e.b?.option)options.set(e.ean,e.b.option);
     checks.set(e.ean,e.b?(row&&sameStock(e.b,row.qty)&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
     if(staging&&row)staged.push({ean:row.ean,variant:row.variant,sku:row.sku,category:classify(row,row.brand),units:e.b?.units,gross:e.b?.gross,check:checks.get(row.ean)||"invalid",label:e.b?.option,
+     attributes:e.b&&["ok","deferred"].includes(checks.get(row.ean)||"")?e.details?.fields?.filter(f=>f.selected.length>0).map((f):[number,string[]]=>[f.id,f.selected]):undefined,
      missing:checks.get(row.ean)==="deferred"?[...(e.reviewReason?[e.reviewReason]:[]),
        ...(e.details?.fields?.length?e.details.fields.filter(f=>!f.value).map(f=>f.name):["Липсва схема за проверка"])]:undefined});
    }

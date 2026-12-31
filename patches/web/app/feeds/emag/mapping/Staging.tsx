@@ -3,7 +3,7 @@ import {useState} from "react";
 import {categoryLabels} from "@/lib/emag/Categories";
 
 type Row={pnk?:string;marketTitle?:string;permission?:string;ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
-type Checked={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;missing?:string[]};
+type Checked={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;attributes?:[number,string[]][];missing?:string[]};
 type Directory={rows:Row[];key:string;finish:number;parts:Record<string,Checked[]>};
 type PickBatch={key:string;finish:number;page:number;codes:string[]};
 async function request(data:object){
@@ -74,6 +74,7 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  <table><thead><tr>{["EAN","SKU","Вариант Shopify","Заглавие","Марка","Група Shopify","BG","Категория","Статус","Бройки XML","EUR с ДДС","Опция","PNK","Карта в eMAG","Прикачване","За допълване"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{visible.slice(0,500).map(x=><tr key={x.ean}>{[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,names[x.state]||x.state,x.v?.units,x.v?.gross?(x.v.gross/100).toFixed(2):"",x.v?.label,x.pnk,x.marketTitle,x.match==="hold"?(x.permission==="ambiguous"?"Няколко карти":x.permission==="no"?"Не е разрешено":"Изисква проверка"):"",x.v?.missing?.join(", ")].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table>}
  </div>
  {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
+ <details><summary>Попълнени характеристики · {visible.reduce((n,x)=>n+(x.v?.attributes?.length||0),0)} полета</summary><textarea readOnly aria-label="Характеристики по EAN" value={JSON.stringify(visible.filter(x=>x.v?.attributes?.length).map(x=>[x.ean,x.sku,x.category,x.v?.attributes]))}/></details>
  <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label,x.pnk,x.marketTitle,x.permission,x.v?.missing]))}/></details>
  {group==="ok"&&cat&&eligible.length>0&&<p>Позиции {from+1}–{from+ready.length} от {eligible.length}. При нова карта с потвърдено отсъствие на оферти и положително количество цената е Shopify +25%.{" "}
  <button className="btn" disabled={busy||!from} onClick={()=>move(from-limit)}>Предишни {limit}</button>{" "}

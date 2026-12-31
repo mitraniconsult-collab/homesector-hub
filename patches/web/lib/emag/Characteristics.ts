@@ -1,3 +1,6 @@
+import {furnitureBG,furnitureAlias} from "./FurnitureBG";
+import {typesBG} from "./TypesBG";
+import {detailBG,detailAlias} from "./DetailBG";
 import {categoryLabels} from "./Categories";
 
 export type Field={id:number;name:string;values:string[]};
@@ -324,7 +327,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
    add("Парфюм",scent||"Ароматизиран");
   }
  }
- if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|домашната декорация|на дневната|на етажерка или на бюро|над мебелите|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
+ if(category==="3499"&&!/не (?:е |са )?(?:подходящ[аио]? )?за |не се препоръчва|външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|домашната декорация|на дневната|на етажерка или на бюро|над мебелите|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
  if(category==="1550"&&/кварцов механизъм|кварцов часовник/u.test(all))add("Механизъм","Кварц");
  if(category==="1525"){
   put("Брой рафтове","нива","брой нива");
@@ -546,7 +549,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
   }
  }
  if(category==="1549"&&/картина с рамка /u.test(all)&&!/без рамка/u.test(all))add("Тип рамка","С рамка");
- if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за интериорна употреба|рафт с книги или работно бюро/u.test(body))add("Употреба","Интериор");
+ if(category==="3499"&&!/не (?:е |са )?(?:подходящ[аио]? )?за |не се препоръчва|външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за интериорна употреба|рафт с книги или работно бюро/u.test(body))add("Употреба","Интериор");
  if(category==="3417"&&/^мултифункционална детска нощна лампа /u.test(head))add("Тип продукт","Нощна лампа");
  if(category==="366"&&/^led стенна лампа /u.test(head)){
   add("Тип продукт","Аплик");
@@ -642,6 +645,11 @@ export function attributes(category:string,p:Product,description:string,schemas:
     if(selected.every(Boolean)&&new Set(selected).size===2)return {id,name,value:selected.join(" / "),selected};
    }
   }
+  if(!candidates.size&&!official&&schema?.allowed&&values.length&&!/<details\b/iu.test(description)){
+   const suggested=furnitureBG(category,id,name,p.title,description,values)??typesBG(category,id,name,p.title,clean,values)??detailBG(category,id,name,p.title,clean,values);
+   const height=category==="3514"&&id===6779?p.title.match(/,\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)\s*$/iu):null;
+   if(suggested&&values.includes(suggested)&&(!height||Number(height[1].replace(",","."))===parseFloat(suggested.replace(",","."))))candidates.add(norm(suggested));
+  }
   // A clip count is not drying length. Accept only an explicit, unambiguous
   // capacity in metres and only when it also matches an allowed eMAG value.
   if(category==="1658"&&id===8051&&[...candidates].some(x=>!/^\d+(?:[.,]\d+)?\s*[мm]$/u.test(x)||Number(x.replace(",",".").replace(/\s*[мm]$/u,""))<=0))
@@ -649,6 +657,10 @@ export function attributes(category:string,p:Product,description:string,schemas:
   // Match exact equivalents only. Keep the original API spelling for export.
   function canonical(raw:string){
    const key=norm(raw);
+   if(!official&&schema?.allowed&&!values.some(v=>norm(v)===key)){
+    const mapped=furnitureAlias(category,id,name,raw,values)??detailAlias(id,name,raw,values);
+    if(mapped&&values.includes(mapped))return norm(mapped);
+   }
    if(category==="1652"&&id===6952){
     const l=key.match(/^(\d+(?:[.,]\d+)?)\s*(?:л|l|литра)$/u);
     if(l)return Number(l[1].replace(",","."))+" l";
@@ -700,3 +712,4 @@ export function attributes(category:string,p:Product,description:string,schemas:
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),
   ready:!!schema?.allowed&&fields.length>0&&fields.every(f=>!!f.value)};
 }
+
