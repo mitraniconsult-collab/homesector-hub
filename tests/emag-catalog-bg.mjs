@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
 registerHooks({resolve(specifier,context,next) {
-  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Verified9","./Verified8","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
+  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Verified11","./Verified12","./Verified10","./Verified9","./Verified8","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
 }});
 const {attributes}=await import("../patches/web/lib/emag/Characteristics.ts");
 const caps=(v)=>attributes("1658",{title:"Сушилник за дрехи 5five, 24 щипки"},"Капацитет на сушене: "+v,{"1658":{allowed:true,fields:[{name:"Капацитет на сушене",id:8051,values:[v]}]}}).ready;
@@ -135,3 +135,16 @@ assert.equal(litresReview("33 л"),"33 l");
 assert.equal(litresReview("33L","206734A"),"");
 assert.equal(litresReview("40 l"),"40 l");
 for(const v of ["33 ml","3.3 l","33 кг","133L","33–40L"])assert.equal(litresReview(v),"");
+for(const [ean,sku,cat,id,name,label,expected,other] of [
+ ["3560232846687","200146","2086",6372,"Материал","ABS пластмас","ABS","Памук"],
+ ["3560231329679","223238","1692",6372,"Материал","Микрофибър (жакард)","Полиестер","Памук"],
+ ["3560231318291","223325","1566",5401,"Цвят","Екрю (Ivoire)","Слонова кост","Кафяв"],
+ ["3560232595257","189357","147",6372,"Материал","Пресован алуминий","Алуминий","Стомана"]
+]){
+ const check=(code,value,allowed=true)=>attributes(cat,{title:"Продукт",sku:code,ean,options:[{name,value}]},"",
+  {[cat]:{allowed,fields:[{id,name:name+":",values:[expected,other]}]}}).fields[0].value;
+ assert.equal(check(sku,label),expected,sku);
+ assert.equal(check(sku+"A",label),"");
+ assert.equal(check(sku,other),other);
+ assert.equal(check(sku,label,false),"");
+}
