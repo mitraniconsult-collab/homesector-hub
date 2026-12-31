@@ -1,7 +1,7 @@
 import {get,put} from "@vercel/blob";
 import {compare,eligible,type Offer,type Meta,type Live,type Decision} from "./LiveRules";
 export type Audit={snapshot?:Offer[];stamp:string;time:number;count:number;active:number;meta:Meta[];rows:Decision[]}
-export type Scope={snapshot?:Offer[];zeroOnly:boolean;stamp:string;time:number;meta:Meta[];pins:Record<string,string>}
+export type Scope={prices?:Record<string,string>;snapshot?:Offer[];zeroOnly:boolean;stamp:string;time:number;meta:Meta[];pins:Record<string,string>}
 const root="feeds/emag-bg/";
 export async function read<T>(name:string):Promise<T|null>{
  const blob=await get(root+name+".json",{access:"private",useCache:false});
@@ -9,6 +9,15 @@ export async function read<T>(name:string):Promise<T|null>{
 }
 export async function save(name:string,v:unknown){
  await put(root+name+".json",JSON.stringify(v),{access:"private",addRandomSuffix:false,allowOverwrite:true,contentType:"application/json",cacheControlMaxAge:60})
+}
+export type Dispatch={ean:string;sku:string;until:number};
+export async function dispatch<T extends Live>(rows:T[]){
+ const list=await read<Dispatch[]>("dispatch-bg")??[];
+ const map=new Map(list.map(x=>[x.ean,x]));
+ for(const v of rows){
+   const proof=map.get(v.ean);
+   v.dispatchUntil=proof&&proof.sku===v.sku?proof.until:undefined;
+ }
 }
 export async function audit(meta:Meta[],scope?:Scope,snapshot=scope?.snapshot):Promise<Audit>{
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
@@ -30,7 +39,18 @@ export async function audit(meta:Meta[],scope?:Scope,snapshot=scope?.snapshot):P
  if(!res.ok)throw Error("worker "+res.status);
  const data=await res.json() as {rows:Live[];since:number;count:number};
  if(data.count!==offers.length||!data.rows.length||!data.since||Math.abs(Date.now()-data.since*1000)>100000)throw Error("incomplete");
+ await dispatch(data.rows);
+ // Migrate only the pre-policy scope whose XLSX predates the 12:32 eMAG pull.
+ if(scope?.snapshot&&!scope.prices){
+   const prior=await read<{stamp:string;rows:Decision[];history?:Decision[]}>("served");
+   const by=new Map((prior?.stamp===scope.stamp?prior.history??prior.rows:[]).map(r=>[r.id,r]));
+   meta=meta.map(m=>{
+     const old=by.get(m.id);
+     return old?.price&&old.ean===m.ean&&old.pnk===m.pnk&&old.variant===scope.pins[m.id]?{...m,sale:old.price,exact:old.exact||(old.price/100).toFixed(2)}:m;
+   });
+ }
  const rows=compare(offers,meta,data.rows);
  if(scope)for(const r of rows)if(scope.pins[r.id]!==r.variant){r.target=null;r.price=null;r.reason="Сменен или отсъстващ вариант"}
  return {snapshot,stamp:registry.uploadedAt,time:Date.now(),count:all.length,active:all.filter(o=>o.status==="1").length,meta,rows}
 }
+

@@ -1,5 +1,5 @@
-import {audit,read,save,type Audit,type Scope} from "@/lib/emag/LiveService";
-import {market,type Offer,type Meta} from "@/lib/emag/LiveRules";
+import {audit,read,save,type Audit,type Scope,type Dispatch} from "@/lib/emag/LiveService";
+import {valid,market,type Offer,type Meta} from "@/lib/emag/LiveRules";
 import * as XLSX from "xlsx";
 export const maxDuration=120;
 const reply=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
@@ -13,7 +13,7 @@ function parse(file:File,b:ArrayBuffer){
  checkAge(file.name);
  const sheet=XLSX.read(Buffer.from(b),{type:"buffer",sheets:"оферти"}).Sheets["оферти"];
  const rows=XLSX.utils.sheet_to_json<string[]>(sheet,{header:1,defval:"",raw:false});
- const cols="part_number_key ean vendor_ext_id sale_price vat_rate status offer_currency stock min_sale_price max_sale_price best_sale_price current_stock stock_2p fulfillment_type part_number".split(" ");
+ const cols="part_number_key ean vendor_ext_id sale_price vat_rate status offer_currency stock min_sale_price max_sale_price best_sale_price current_stock stock_2p fulfillment_type part_number handling_time".split(" ");
  const idx=cols.map(k=>rows[2].indexOf(k));
  if(idx.includes(-1))throw Error("columns");
  return validateRows(rows.slice(5).map(row=>idx.map(i=>String(row[i]??"").trim())));
@@ -22,15 +22,16 @@ function validateRows(rows:string[][]){
  if(!Array.isArray(rows)||!rows.length||rows.length>30000)throw Error("format");
  const meta:Meta[]=[],snapshot:Offer[]=[],seen=new Set<string>();
  for(const row of rows){
-   if(!Array.isArray(row)||row.length!==15||!row.every(cell=>typeof cell==="string"&&cell.length<256))throw Error("format");
-   const [pnk,ean,id,sale,vat,status,currency,stock,min,max,best,current,fbe,fulfillment,sku]=row;
+   if(!Array.isArray(row)||![15,16,19].includes(row.length)||!row.every(cell=>typeof cell==="string"&&cell.length<256))throw Error("format");
+   const [pnk,ean,id,sale,vat,status,currency,stock,min,max,best,current,fbe,fulfillment,sku,handling,buy,fee,checked]=row;
    if(!id)continue;
    if(!/^\d+$/.test(id)||seen.has(id))throw Error("ID");
    if(!pnk||!sku||!status)throw Error("identity");
    seen.add(id);
    snapshot.push({offerId:id,pnk,sku,ean,status});
    if(status!=="1"||currency!=="EUR"||Number(vat.replace(",","."))!==0.2||fulfillment!=="3P"||!fbe||Number(fbe)!==0||!/^\d+$/.test(current)||current!==stock)continue;
-   meta.push({id,ean,pnk,stock:Number(current),lo:min,hi:max,exact:sale,sale:market(sale),min:market(min,"min"),max:market(max,"max"),best:market(best)})
+   if(buy&&(!/^\d{1,4}\/\d{1,4}$/.test(buy)||Number(buy.split("/")[0])<1||Number(buy.split("/")[0])>Number(buy.split("/")[1])||!Number.isSafeInteger(Number(checked))||Number(checked)>Date.now()||Date.now()-Number(checked)>14400000||!(Number(fee)>0&&Number(fee)<100)))throw Error("format");
+   meta.push({id,ean,pnk,handling:/^\d+$/.test(handling||"")?Number(handling):undefined,buy:buy||undefined,fee:buy?Number(fee):undefined,verifiedAt:buy?Number(checked):undefined,stock:Number(current),lo:min,hi:max,exact:sale,sale:market(sale),min:market(min,"min"),max:market(max,"max"),best:market(best)})
  }
  if(!meta.length)throw Error("format");
  return {meta,snapshot}
@@ -38,12 +39,27 @@ function validateRows(rows:string[][]){
 export async function GET(){
  try{
   const a=await read<Audit>("audit"),s=await read<Scope>("scope"),last=await read<{time:number;count:number}>("served");
-  return reply({audit:a?{...a,meta:undefined,snapshot:undefined}:null,enabled:s?Object.keys(s.pins).length:0,last})
+  const dispatch=await read<Dispatch[]>("dispatch-bg")??[];
+  return reply({dispatch,audit:a?{...a,meta:undefined,snapshot:undefined}:null,enabled:s?Object.keys(s.pins).length:0,last})
  }catch{return reply({error:"Грешка при четене."},503)}
 }
 export async function POST(req:Request){
  try{
   const body=await req.formData(),act=body.get("action"),file=body.get("file");
+  if(act==="dispatch"){
+    const rows=JSON.parse(String(body.get("proof")));
+    if(!Array.isArray(rows)||rows.length>20000)throw Error("format");
+    const seen=new Set<string>();
+    const list:Dispatch[]=rows.map(row=>{
+      if(!Array.isArray(row)||row.length!==3||!row.every(x=>typeof x==="string"))throw Error("format");
+      const [ean,sku,date]=row,until=Date.parse(date);
+      if(!valid(ean)||seen.has(ean)||!sku.trim()||sku.length>100||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?(Z|[+-]\d{2}:\d{2})$/.test(date)||!Number.isFinite(until)||until<=Date.now())throw Error("format");
+      seen.add(ean);return {ean,sku,until};
+    });
+    const previous=await read<Dispatch[]>("dispatch-bg")??[];
+    if(JSON.stringify(previous)!==body.get("previous"))throw Error("stale");
+    await save("dispatch-bg",list);return reply({ok:true});
+  }
   if(act==="stop"){await save("scope",null);return reply({ok:true})}
   if(act==="enable"){
     const a=await read<Audit>("audit");
@@ -51,10 +67,11 @@ export async function POST(req:Request){
     const rows=a.rows.filter(r=>r.target!==null&&(body.get("kind")==="all"||r.target===0));
     if(!rows.length)throw Error("empty");
     const pins=Object.fromEntries(rows.map(r=>[r.id,r.variant]));
-    const s:Scope={snapshot:a.snapshot?.filter(o=>pins[o.offerId]),zeroOnly:body.get('kind')!=='all',stamp:a.stamp,time:a.time,pins,meta:a.meta.filter(m=>pins[m.id])};
+    const prices=Object.fromEntries(rows.map(r=>[r.id,r.exact||(Number(r.price)/100).toFixed(2)]));
+    const s:Scope={prices,snapshot:a.snapshot?.filter(o=>pins[o.offerId]),zeroOnly:body.get('kind')!=='all',stamp:a.stamp,time:a.time,pins,meta:a.meta.filter(m=>pins[m.id])};
     const fresh=await audit(s.meta,s);
     const targets=new Map(rows.map(r=>[r.id,r]));
-    if(fresh.rows.some(r=>r.target!==targets.get(r.id)?.target||r.price!==targets.get(r.id)?.price))throw Error("stale");
+    if(fresh.rows.some(r=>r.target!==targets.get(r.id)?.target||r.price!==targets.get(r.id)?.price||r.exact!==targets.get(r.id)?.exact))throw Error("stale");
     await save("audit-"+a.time,a);
     await save("scope",s);return reply({ok:true})
   }
@@ -81,3 +98,4 @@ export async function POST(req:Request){
  }catch(e){const code=e instanceof Error?e.message:"";
  return reply({error:"Проверката е спряна. "+(/^(date|columns|format|size|ID|stale|empty|worker( \d+)?|registry|scope|incomplete|identity|duplicate)$/.test(code)?code:"Проверете файла и връзката със Shopify.")},422)}
 }
+

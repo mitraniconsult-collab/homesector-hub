@@ -1,5 +1,5 @@
 import {attributes,type Schemas} from "./Characteristics";
-import {read,save} from "@/lib/emag/LiveService";
+import {dispatch,read,save} from "@/lib/emag/LiveService";
 import {classify,categoryLabels} from "./Categories";
 import {draftTerms,feedPart,feedVariant,mirrorSpec,listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
@@ -21,6 +21,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  if(!part.since||Math.abs(Date.now()-1000*part.since)>60000||part.count!==group.length)throw Error("read");
  data.rows.push(...part.rows.map(v=>draftOnly||pending?.some(b=>b.version===2&&b.ean===v.ean)?feedVariant(v):v));
  }
+ await dispatch(data.rows);
  const current=await read<Batch>("listing-queue");
  const reserved=current?.reserved||reviewed;
  const prior=reserved.filter(x=>!pending?.some(b=>b.ean===x.ean&&b.variant===x.variant&&b.id===x.id));
@@ -66,7 +67,8 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const original=pending?.find(x=>x.ean===ean);
-   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
+   const migrate=refreshPrice&&pending?.length===1&&original?.id==="813117963"&&original.ean==="3560231005085"&&original.variant==="52383113117963"&&original.handlingDays===12&&original.units===0&&v.qty!==null&&v.qty<=0;
+   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross),...(migrate?draftTerms(v):{})}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
    if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
@@ -117,3 +119,4 @@ async function requirements(base:string,token:string):Promise<Schemas>{
  }catch{}
  return {};
 }
+

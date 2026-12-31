@@ -1,6 +1,6 @@
-import {valid,cents,type Live,type Offer} from "./LiveRules";
+import {dispatchReady,valid,cents,type Live,type Offer} from "./LiveRules";
 export type Item=Live&{inventoryPolicy?:string;vendor:string;web:string;option:string;images:string[];description:string;variantImage?:string|null;options?:{name:string;value:string}[];category?:string};
-export type Approval={id:string;ean:string;category:string;sku:string;variant:string;brand:string;gross:number;units:number;handlingDays?:1|12;phrase:string;pnk?:string;option?:string;version?:number};
+export type Approval={id:string;ean:string;category:string;sku:string;variant:string;brand:string;gross:number;units:number;handlingDays?:1|10|12;phrase:string;pnk?:string;option?:string;version?:number};
 // Only EANs individually checked in the eMAG BG catalog. Reserve a separate numeric range.
 // Pin the exact ID per variant. An overlap is a hard stop, never an update by SKU.
 export function listingId(variant:string){
@@ -198,11 +198,11 @@ export function descriptionFor(v:Item){
  return text.replace(/Изберете <strong>Бял<\/strong> или <strong>Златист<\/strong> от опцията „Цвят“\.\s*/g,"");
 }
 // Only for #1752. Keep the approved stock class fixed until eMAG downloads the XML.
-export function draftTerms(v:Pick<Item,"qty"|"inventoryPolicy">):{units:number;handlingDays:1|12}{
+export function draftTerms(v:Pick<Item,"qty"|"inventoryPolicy"|"dispatchUntil">):{units:number;handlingDays:1|10}{
  if(v.qty===null||!Number.isSafeInteger(v.qty))throw Error("commercial");
  if(v.qty>0)return {units:v.qty,handlingDays:1};
  if(v.inventoryPolicy!=="CONTINUE")throw Error("commercial");
- return {units:0,handlingDays:12};
+ return {units:dispatchReady(v)?3:0,handlingDays:10};
 }
 export function listings(registry:Offer[],items:Item[],batch=reviewed){
  if(!registry.length||!batch.length)throw Error("registry");
@@ -222,7 +222,7 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    const gross=cents(v.gross),rounded=Math.round(gross*5/6),net=Math.round(rounded*6/5)===gross?rounded:Math.round(gross*500/6)/100;
    const terms=draftTerms(v);
    if(terms.handlingDays!==(b.handlingDays??1)||!Number.isSafeInteger(b.units)||terms.units>b.units||
-      (terms.handlingDays===12&&(b.units!==0||b.version!==2)))throw Error("commercial");
+      (terms.handlingDays===10&&(b.units!==terms.units||b.version!==2)))throw Error("commercial");
    if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100))throw Error("commercial");
    const description=descriptionFor(v);
    if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com"||!!u&&u===officialPhoto(v))||!description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(description))throw Error("content");
