@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
 registerHooks({resolve(specifier,context,next) {
-  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
+  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Verified9","./Verified8","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
 }});
 const {attributes}=await import("../patches/web/lib/emag/Characteristics.ts");
 const caps=(v)=>attributes("1658",{title:"Сушилник за дрехи 5five, 24 щипки"},"Капацитет на сушене: "+v,{"1658":{allowed:true,fields:[{name:"Капацитет на сушене",id:8051,values:[v]}]}}).ready;
@@ -107,3 +107,31 @@ for(const [ean,sku,vendor,category,title,expected] of [
  const schema={[expected]:{allowed:true,fields:[{id:5704,name:"Тип продукт:",values:[value]}]}};
  assert.equal(attributes(expected,item,"",schema).fields[0].value,value);
 }
+
+// A generic description alone is not evidence for a specific supplier field.
+for(const [ean,sku,cat,id,name,label,expected,other] of [
+ ["3560237547015","178575Z","4309",6160,"Тип","Чаршаф за единично легло","Без ластик","С ластик"],
+ ["3560239280842","138043I","1593",6372,"Материал","Полиестер (шенил)","Полиестер","Памук"],
+ ["3560239428749","104047","2555",6160,"Тип","Палетна кутия","С капак","Отворена"],
+ ["3560231016999","212952","3493",6160,"Тип","Правостоящо огледало","С рамка","Без рамка"],
+ ["3560231358273","223218B","1566",5401,"Цвят","Marron Tonka","Кафяв","Черен"]
+]){
+ const evaluate=(code,word,values=[expected,other],allowed=true,body="")=>
+  attributes(cat,{ean,sku:code,title:"Продукт",options:[{name,value:word}]},body,
+    {[cat]:{allowed,fields:[{id,name:name+":",values}]}}).fields[0].value;
+ assert.equal(evaluate(sku,label),expected,sku);
+ assert.equal(evaluate(sku+"X",label),"");
+ assert.equal(evaluate(sku,other),other);
+ assert.equal(evaluate(sku,label,[expected,other,label]),label);
+ assert.equal(evaluate(sku,label,[other]),"");
+ assert.equal(evaluate(sku,label,[expected],false),"");
+ assert.equal(evaluate(sku,label,[expected],true,"<details>Друг модел</details>"),"");
+}
+assert.equal(attributes("1692",{ean:"3560231329006",sku:"223367",title:"Спален комплект"},
+ "Материал: район",{"1692":{allowed:true,fields:[{id:6372,name:"Материал:",values:["Памук"]}]}}).fields[0].value,"");
+const litresReview=(value,sku="206734")=>attributes("3025",{title:"Чанта",ean:"3560233003973",sku,options:[{name:"Капацитет",value}]},"",{"3025":{allowed:true,fields:[{id:5567,name:"Капацитет",values:["33 l","40 l"]}]}}).fields[0].value;
+assert.equal(litresReview("33L"),"33 l");
+assert.equal(litresReview("33 л"),"33 l");
+assert.equal(litresReview("33L","206734A"),"");
+assert.equal(litresReview("40 l"),"40 l");
+for(const v of ["33 ml","3.3 l","33 кг","133L","33–40L"])assert.equal(litresReview(v),"");
