@@ -1,3 +1,5 @@
+import {verified9} from "./Verified9";
+import {verified8} from "./Verified8";
 import {verified7} from "./Verified7";
 import {verified6} from "./Verified6";
 import {verified5} from "./Verified5";
@@ -570,7 +572,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
- const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]):undefined;
+ const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??verified9[p.ean]??verified8[p.ean]):undefined;
  const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
@@ -721,8 +723,40 @@ export function attributes(category:string,p:Product,description:string,schemas:
   }
   // No replacement of any existing source or explicit variant facts.
   const sourceValue=evidence?.fields[id];
-  if(sourceValue&&!official&&!candidates.size&&schema?.allowed&&values.includes(sourceValue)&&!/<details\b/iu.test(description)){
-   candidates.add(norm(sourceValue));
+  if(sourceValue&&!official&&schema?.allowed&&values.includes(sourceValue)&&!/<details\b/iu.test(description)){
+   // The supplier record already matched the full variant and category.
+   // Resolve only reviewed descriptions of the same fact or a different dimension.
+   const reviewed=p.ean&&(verified6[p.ean]===evidence||verified7[p.ean]===evidence||verified9[p.ean]===evidence);
+   if(reviewed&&candidates.size){
+    const equivalents:Record<string,string[]>={
+     "1652/8071/Ръчно":["ръчна"],
+     "4309/6160/С ластик":["чаршаф с ластик"],
+     "4309/6160/Без ластик":["чаршаф за единично легло"],
+     "3493/6160/С рамка":["правостоящо огледало","стенно огледало"],
+     "2555/6160/С капак":["палетна кутия","пластмасова кутия за съхранение","кутия с отделения"],
+     "1593/6372/Полиестер":["полиестер (шенил)"],
+     "1589/6372/Полиестер":["шенил, 100% полиестер","ленен вид"],
+     "1585/6372/Полиестер":["фланел и шерпа"],
+     "1566/6372/Полиестер":["100% полиестер, букле","100% полиестер","100% полиестер (кадифе или велур)","кадифе","жакард"],
+     "1566/5401/Кафяв":["marron tonka","тонка кафяво","карамелено кафяво"],
+     "1566/5401/Бежов":["бежово-ленен","bege lin","бежов лен"],
+     "3426/6372/ABS":["abs пластмаса"],
+     "3513/7961/E14":["e14 (ses)"],
+     "2086/6372/Инокс":["неръждаема стомана (aisi 201)"],
+     "3635/6372/Инокс":["неръждаема стомана 430","неръждаема стомана"]
+    };
+    const labels=equivalents[[category,id,sourceValue].join("/")];
+    if((category==="3025"&&id===5567)||(category==="147"&&id===6952)){
+     const litres=(s:string)=>norm(s).match(/^(\d+(?:[.,]\d+)?)\s*[лl]$/u)?.[1]?.replace(",",".");
+     const expected=litres(sourceValue);
+     if(expected&&[...candidates].every(x=>litres(x)===expected&&!values.some(v=>norm(v)===x)))candidates.clear();
+    }
+    if(labels&&[...candidates].every(x=>x===norm(sourceValue)||
+      (labels.includes(x)&&!values.some(v=>norm(v)===x)))){
+     candidates.clear();
+    }
+   }
+   if(!candidates.size)candidates.add(norm(sourceValue));
   }
   const normalized=new Set(Array.from(candidates,canonical));
   const exact=Array.from(new Set(values.filter(x=>normalized.has(norm(x)))));
