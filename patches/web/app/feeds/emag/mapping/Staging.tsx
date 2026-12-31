@@ -1,5 +1,6 @@
 "use client";
 import {useState} from "react";
+import {listingId} from "@/lib/emag/ListingRules";
 import {categoryLabels} from "@/lib/emag/Categories";
 
 type Row={pnk?:string;marketTitle?:string;permission?:string;ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
@@ -40,6 +41,18 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  const by:Record<string,number>={};
  for(const x of all)by[x.state]=(by[x.state]||0)+1;
  const visible=all.filter(x=>(!supplier||x.qty===0&&x.v?.units===3)&&(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label,x.pnk,x.marketTitle,x.v?.missing?.join(" ")].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+ const exportable=visible.filter(x=>x.state==="ok"&&x.v?.attributes?.length);
+ function downloadSpecs(){
+  const records=exportable.map(x=>({id:listingId(x.variant),ean:x.ean,sku:x.sku,category_id:x.category,
+   characteristics:x.v!.attributes!.flatMap(([id,vs])=>vs.map(value=>({id,value})))}));
+  if(new Set(records.map(r=>r.id)).size!==records.length||new Set(records.map(r=>r.ean)).size!==records.length){
+   message("Дублиран ID или EAN. Проверете избора.");return;
+  }
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify({catalog:dir?.finish,records},null,2)],{type:"application/json"}));
+  link.download="emag-bg-characteristics-"+records.length+".json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ }
+
  const buckets=new Map<string,typeof all>();
  for(const x of visible){const label=x.leaf||"—";if(!buckets.has(label))buckets.set(label,[]);buckets.get(label)!.push(x)}
  const eligible=visible.filter(x=>x.state==="ok");
@@ -74,6 +87,8 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  <table><thead><tr>{["EAN","SKU","Вариант Shopify","Заглавие","Марка","Група Shopify","BG","Категория","Статус","Бройки XML","EUR с ДДС","Опция","PNK","Карта в eMAG","Прикачване","За допълване"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{visible.slice(0,500).map(x=><tr key={x.ean}>{[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,names[x.state]||x.state,x.v?.units,x.v?.gross?(x.v.gross/100).toFixed(2):"",x.v?.label,x.pnk,x.marketTitle,x.match==="hold"?(x.permission==="ambiguous"?"Няколко карти":x.permission==="no"?"Не е разрешено":"Изисква проверка"):"",x.v?.missing?.join(", ")].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table>}
  </div>
  {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
+ <p>Фийд №1752 не предава характеристиките. След импорта проверете черновите в eMAG. Файлът служи за сверка по продуктов ID и EAN.</p>
+ <button type="button" className="btn" disabled={busy||!exportable.length} onClick={downloadSpecs}>Изтегли характеристики за сверка · {exportable.length} (JSON)</button>
  <details><summary>Попълнени характеристики · {visible.reduce((n,x)=>n+(x.v?.attributes?.length||0),0)} полета</summary><textarea readOnly aria-label="Характеристики по EAN" value={JSON.stringify(visible.filter(x=>x.v?.attributes?.length).map(x=>[x.ean,x.sku,x.category,x.v?.attributes]))}/></details>
  <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label,x.pnk,x.marketTitle,x.permission,x.v?.missing]))}/></details>
  {group==="ok"&&cat&&eligible.length>0&&<p>Позиции {from+1}–{from+ready.length} от {eligible.length}. При нова карта с потвърдено отсъствие на оферти и положително количество цената е Shopify +25%.{" "}
