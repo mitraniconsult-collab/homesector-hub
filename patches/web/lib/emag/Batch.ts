@@ -11,7 +11,22 @@ async function scopedOffers(){
  const scope=await read<{snapshot?:Offer[]}>("scope");
  return scope?.snapshot||[];
 }
-export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false){
+type CatalogQuote={baseCents:number;until:number};
+type QuotedApproval=Approval&{catalogQuote?:CatalogQuote};
+// Quote only sellable, verified new cards. Never infer absence of sellers from a blank rank.
+// Keep the original Shopify amount pinned through the XML fetch. Never compound the markup.
+export function newOfferPrice(v:Item,verifiedNewUntil:number|undefined,prior?:QuotedApproval){
+ const until=prior?.catalogQuote?.until??verifiedNewUntil;
+ if(!until)return;
+ const terms=draftTerms(v);
+ if(!terms.units&&!prior?.catalogQuote)return;
+ if(!Number.isSafeInteger(until)||Date.now()>=until||!terms.units)throw Error("commercial");
+ const baseCents=cents(v.gross);
+ if(baseCents<=0||prior?.catalogQuote&&prior.catalogQuote.baseCents!==baseCents)throw Error("commercial");
+ v.gross=(Math.round(baseCents*5/4)/100).toFixed(2);
+ return {baseCents,until};
+}
+export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false,newCards?:Map<string,number>){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
@@ -73,8 +88,10 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const original=pending?.find(x=>x.ean===ean);
+   const quote=newOfferPrice(v,newCards?.get(v.ean),original);
    const migrate=refreshPrice&&pending?.length===1&&original?.id==="813117963"&&original.ean==="3560231005085"&&original.variant==="52383113117963"&&original.handlingDays===12&&original.units===0&&v.qty!==null&&v.qty<=0;
    const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross),...(migrate?draftTerms(v):{})}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
+   if(quote)Object.assign(b,{catalogQuote:quote});
    if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
