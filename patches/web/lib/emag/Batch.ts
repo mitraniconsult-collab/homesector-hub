@@ -5,6 +5,12 @@ import {draftTerms,feedPart,feedVariant,mirrorSpec,listings,descriptionFor,varia
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={lastImport?:number;created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
+// Offer-light can contain newer verified eMAG IDs than the initial product registry.
+// Either source excludes an EAN or SKU from new listings, even across a cached discovery.
+async function scopedOffers(){
+ const scope=await read<{snapshot?:Offer[]}>("scope");
+ return scope?.snapshot||[];
+}
 export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
@@ -25,7 +31,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  const current=await read<Batch>("listing-queue");
  const reserved=current?.reserved||reviewed;
  const prior=reserved.filter(x=>!pending?.some(b=>b.ean===x.ean&&b.variant===x.variant&&b.id===x.id));
- const known=[...registry.offers,...added.map(([offerId,ean,sku])=>({offerId,ean,sku,pnk:"",status:"1"})),...prior.map(b=>({offerId:b.id,ean:b.ean,sku:b.sku,pnk:"",status:"1"}))];
+ const known=[...registry.offers,...await scopedOffers(),...added.map(([offerId,ean,sku])=>({offerId,ean,sku,pnk:"",status:"1"})),...prior.map(b=>({offerId:b.id,ean:b.ean,sku:b.sku,pnk:"",status:"1"}))];
  const entries=codes.map(ean=>{
   try{
    const matches=data.rows.filter(x=>x.ean===ean);
@@ -95,7 +101,7 @@ export async function discover(){
  if(!s.rows||!s.finished||Math.abs(Date.now()-s.finished*1000)>21660000)throw Error("expired");
  const registry=await read<{offers:Offer[]}>("offer-registry"),q=await read<Batch>("listing-queue");
  if(!registry?.offers.length)throw Error("registry");
- const known=new Set([...registry.offers.map(x=>x.ean),...added.map(x=>x[1]),...(q?.reserved||reviewed).map(x=>x.ean)]);
+ const known=new Set([...registry.offers.map(x=>x.ean),...(await scopedOffers()).map(x=>x.ean),...added.map(x=>x[1]),...(q?.reserved||reviewed).map(x=>x.ean)]);
  // Exact EAN results confirmed in eMAG.bg on 2026-12-30. Do not recreate on a transient lookup miss.
  const existing=new Set(["3560233841230","3560232864193","3560237549996","3560237583273","3560239402312","3560231051976","3560232708466","3560232782428","3560233808875","3560234489660","3560238658659","3560239460695","3560239460770","3560232601927","3560237546131","3560231557874","3560233526007","3560234469334","3560238322093","3560231042615","3560231558598","3560233568908","3560232679438","3560232690754","3560233822956","3560237550015","3560237556192","3560238509692","8430852192813","3560237550046","3560238478462","3560239371724","8430852831798","8430852831835","3560232847745","3560238960615","3560239439202","3560234519602","3560237555010","3560238986127","8430852135742","8430852831781","3560234537422","3560238609347","8430852831828","3560238542477","3560231533496","3560233017307","3560233506917","3560233534293","3560233545282","8430852831842","3560231150495","3560231152949","3560231624446","3560232639210","3560232683954","3560232700323","3560232747076","3560233592774","3560234474741","3560235597425","3560238663639","3560238918111","3560239696780","8430852910615","3560231013608","3560231157258","3560231625788","3560231637255","3560232676871","3560232684074","3560232746819","3560232854279","3560232995132","3560233830197","3560237585123","3560237586762","3560238341681","3560238542842","3560238609163","3560238611265","3560238663622","3560238974759","3560238983942","3560231014339","3560231056216","3560231145231","3560232573392","3560232699214","3560232847301","3560232856075","3560232998690","3560233006950","3560234473881","3560237550336","3560238324554","3560238610060","3560238611524","3560231013530","3560231046781","3560231098858","3560231105891","3560231625047","3560232618215","3560232690099","3560232704543","3560232709395","3560237546476","3560238652435","3560238672020","3560239679103","3560239720386","3560239720393","8430852831811","8435476257948","3560231013585","3560231022853","3560231132002","3560231651275","3560231660567","3560232690136","3560232761935","3560232825965","3560232997334","3560233524362","3560233530554","3560233559715","3560233830234","3560238610961","3560238983690","4006160638752","5025155028100","8430852798817"]);
  const rows=s.rows.map(x=>({...x,sku:feedPart(x)})).map(x=>x.match==="new"&&existing.has(x.ean)?{...x,match:"hold" as const}:x).filter(x=>valid(x.ean)&&!known.has(x.ean)&&x.match!=="owned").sort((a,b)=>b.qty-a.qty||a.ean.localeCompare(b.ean));
