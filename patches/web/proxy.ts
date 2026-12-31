@@ -24,6 +24,7 @@ export async function proxy(request: NextRequest) {
   const feed = (publicFeedPaths.includes(path) || emagShard) && ["GET", "HEAD"].includes(request.method);
   // The refresh endpoint performs its own Bearer-token authentication.
   const emagRefresh = path === "/api/feeds/emag/refresh" && request.method === "POST";
+  if (path === "/yambol" && ["GET","HEAD"].includes(request.method)) return NextResponse.next();
   if (feed || emagRefresh || workerRequest(request)) return NextResponse.next();
   const publicAuth = path === "/login" || path === "/api/auth/login";
   if (!publicAuth && !await validSession(request.cookies.get(SESSION_COOKIE)?.value)) {
@@ -66,3 +67,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+

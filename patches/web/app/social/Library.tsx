@@ -1,5 +1,5 @@
 "use client";
-import {brandMovies} from "@/lib/brandMovies";
+import {brandMovies,jjaClips} from "@/lib/brandMovies";
 import {useEffect,useState} from "react";
 import {defaultBrands} from "@/lib/socialDefaults";
 import {validEntry,recordKey,type Entry} from "@/lib/socialLibrary";
@@ -33,6 +33,15 @@ export default function Library({seed,clear}:{seed?:Seed;clear:()=>void}) {
   function open(item:Entry, editing=false) {setEntry(item);setEdit(editing);setMessage("");}
   function patch(changes:Partial<Entry>) {if(entry)setEntry({...entry,...changes,approved:false});}
   return <section id="library" className="card">
+  <details><summary>Интериорни и продуктови видеа от JJA · {jjaClips.length}</summary>
+  <p>Оригинали от страниците на марките. За телевизора свържете разрешен MP4 или WebM и проверете варианта преди включване.</p>
+  {jjaClips.map(m=><p key={m.source}><a target="_blank" rel="noreferrer" href={m.source}>{m.title} ↗</a> · <a target="_blank" rel="noreferrer" href={m.url}>{m.brand}</a> {m.sku}
+  <button className="btn secondary" disabled={!data||busy||!!entry} onClick={()=>{
+   const seed={...blank,brand:m.brand,title:m.title,url:m.source,tvVariant:m.variant,tvMood:true};
+   const old=data?.entries.find(a=>recordKey(a)===recordKey(seed));
+   if(old?.slots?.length){setMessage("Използвайте бутона ТВ до записа в библиотеката.");return}
+   open(old||seed,!!old)
+  }}>Подготви за ТВ</button></p>)}</details>
   <details><summary>Продуктови видеа · Homesector TV и социални мрежи</summary>
   <p>Провери правата и избери къде да се използва всеки запис. Запазването като чернова не насрочва публикация.</p>
   {brandMovies.map(m=><p key={m.sku}><a href={m.media} target="_blank" rel="noreferrer">{m.title} · {m.sku}</a>{" "}
