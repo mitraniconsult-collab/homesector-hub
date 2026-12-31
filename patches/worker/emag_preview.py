@@ -16,12 +16,15 @@ QUERY = """query Preview($after:String,$location:ID!){
  shop {currencyCode taxesIncluded}
  productVariants(first:100,after:$after){
  pageInfo{hasNextPage endCursor}
- nodes{id sku barcode price title taxable image{url}
+ nodes{id sku barcode inventoryPolicy price title taxable image{url}
  inventoryItem{tracked inventoryLevel(locationId:$location){quantities(names:["available"]){quantity}}}
  product{id status onlineStoreUrl title descriptionHtml vendor productType
  category{fullName} featuredImage{url}}}}}"""
 
-def scan(config, progress):
+# Discovery does not consume product HTML or images. Keep the full preview unchanged.
+DISCOVERY = QUERY.replace(" image{url}", "").replace(" descriptionHtml", "").replace(" featuredImage{url}", "")
+
+def scan(config, progress, query=QUERY):
     base='https://'+config['SHOPIFY_STORE'].rstrip('/')
     with requests.Session() as session:
         res=session.post(base+'/admin/oauth/access_token',timeout=15,json={
@@ -35,7 +38,7 @@ def scan(config, progress):
             for i in range(5):
                 res=session.post(base+'/admin/api/2026-04/graphql.json',timeout=35,
                     headers={'X-Shopify-Access-Token':token},
-                    json={'query':QUERY,'variables':{'after':cursor,'location':LOCATION}})
+                    json={'query':query,'variables':{'after':cursor,'location':LOCATION}})
                 if res.status_code==429:
                     time.sleep(2**i)
                     continue
