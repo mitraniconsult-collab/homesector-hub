@@ -101,7 +101,7 @@ export async function POST(req:Request){
   if(!dry&&cooling(prev))return waitMessage();
   const s=await discover();
   if(!("lookup" in s)||s.lookup!=="verified")return out({error:"Няма потвърдена сверка с eMAG."},409);
-  if(!Array.isArray(codes)||!codes.length||codes.length>size||new Set(codes).size!==codes.length||s.finished!==finish)
+  if(!Array.isArray(codes)||!codes.length||codes.length>(dry||action==="staged"?240:size)||new Set(codes).size!==codes.length||s.finished!==finish)
     return out({error:"Опреснете каталога и изберете проверена партида."},409);
   const saved=(action==="staged"||dry)?await read<Stage>("listing-stage"):null;
   const pool=(action==="staged"||dry)?s.rows:s.rows.slice(page*size,(page+1)*size);
@@ -122,6 +122,9 @@ export async function POST(req:Request){
     return !v||v.variant!==b.variant||v.sku!==b.sku||v.category!==b.category||v.units!==b.units||v.gross!==b.gross||v.label!==b.option||v.check!=="ok"||!e?.details?.ready||e.reviewReason;
    }))return out({error:"Сменени условия, опции или характеристики. Проверете пак."},409);
   }
+  if(saved&&(!x.xml||new TextEncoder().encode(x.xml).length>4000000))return out({error:"Липсва XML или размерът е над 4 MB. Намалете избора."},409);
+  if(items.length>size&&(new Set(items.map(b=>b.category)).size!==1||items.some(b=>b.handlingDays!==10||b.units!==3)))
+   return out({error:"За над 200 се допускат само потвърдени 3 бр. за 10 дни в една категория."},409);
   if(dry){
    if(!x.xml||new Set(items.map(b=>b.category)).size!==1)return out({error:"Изберете само една категория за пробата."},409);
    return out({count:items.length,bytes:new TextEncoder().encode(x.xml).length,zero:items.filter(b=>b.units===0).length,

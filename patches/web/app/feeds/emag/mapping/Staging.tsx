@@ -43,8 +43,9 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  const buckets=new Map<string,typeof all>();
  for(const x of visible){const label=x.leaf||"—";if(!buckets.has(label))buckets.set(label,[]);buckets.get(label)!.push(x)}
  const eligible=visible.filter(x=>x.state==="ok");
+ const limit=supplier&&cat?240:200;
  const from=offset<eligible.length?offset:0;
- const ready=eligible.slice(from,from+200);
+ const ready=eligible.slice(from,from+limit);
  const selection=JSON.stringify({key:dir?.key,finish:dir?.finish,codes:ready.map(x=>x.ean)});
  async function preview(){
   toggle(true);setProof(null);message("Повторна проверка и генериране на пробен XML…");
@@ -75,8 +76,8 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
  <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label,x.pnk,x.marketTitle,x.permission,x.v?.missing]))}/></details>
  {group==="ok"&&cat&&eligible.length>0&&<p>Позиции {from+1}–{from+ready.length} от {eligible.length}. При нова карта с потвърдено отсъствие на оферти и положително количество цената е Shopify +25%.{" "}
- <button className="btn" disabled={busy||!from} onClick={()=>move(from-200)}>Предишни 200</button>{" "}
- <button className="btn" disabled={busy||from+200>=eligible.length} onClick={()=>move(from+200)}>Следващи 200</button></p>}
+ <button className="btn" disabled={busy||!from} onClick={()=>move(from-limit)}>Предишни {limit}</button>{" "}
+ <button className="btn" disabled={busy||from+limit>=eligible.length} onClick={()=>move(from+limit)}>Следващи {limit}</button></p>}
  {group==="ok"&&cat&&ready.length>0&&<><button className="btn" disabled={busy} onClick={preview}>Проба без подаване ({ready.length})</button>
  {proof?.selection===selection&&<><p>{proof.summary}</p><details><summary>Проверени данни и характеристики</summary>
  <p>EAN, SKU, ID, категория, име, вариант, бройки, срок, евроцентове с ДДС, характеристики за допълване в eMAG. Пробата не сменя текущия фийд.</p>
