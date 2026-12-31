@@ -1,0 +1,65 @@
+"use client";
+import {useState} from "react";
+import {categoryLabels} from "@/lib/emag/Categories";
+
+type Row={ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
+type Checked={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string};
+type Directory={rows:Row[];key:string;finish:number;parts:Record<string,Checked[]>};
+type PickBatch={key:string;finish:number;page:number;codes:string[]};
+async function request(data:object){
+ const r=await fetch("/api/feeds/emag/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+ const x=await r.json();if(!r.ok)throw Error(x.error||"Проверете връзката.");return x;
+}
+const names:Record<string,string>={hold:"Сверка с eMAG",attach:"Прикачване",missing:"Без категория",pending:"За проверка",ok:"Готови за проверка в eMAG",deferred:"Липсващи характеристики или уточнения",commercial:"Цена или наличност",identity:"Конфликт на идентификатори",option:"Опция",photo:"Снимка за варианта",sku:"Липсва код",changed:"Промяна в Shopify",access:"Достъп до категория",part:"Формат на код",product:"Проверка на продукта",content:"Снимки или описание"};
+export default function Staging({locked,start}:{locked:boolean;start:(selection:PickBatch)=>void}){
+ const [dir,setDir]=useState<Directory|null>(null),[busy,toggle]=useState(false),[note,message]=useState("");
+ const [group,filter]=useState(""),[local,physical]=useState(false),[q,search]=useState(""),[cat,category]=useState("");
+ const [mode,view]=useState("rows");
+ async function run(scan=false,again=false){
+  toggle(true);message("Зареждане…");
+  try{
+   const data:Directory=await request({action:"directory"});setDir(data);
+   const pages=[...new Set(data.rows.flatMap((x,i)=>x.match==="new"&&x.category?[Math.floor(i/200)]:[]))];
+   let parts=data.parts;
+   if(scan)for(const page of pages){
+    if(parts[page]&&!again)continue;
+    message("Проверка на страница "+(page+1)+" от "+pages.length);
+    const result=await request({action:"stage",page,key:data.key,finish:data.finish});
+    parts={...parts,[page]:result.staged};setDir({...data,parts});
+   }
+   message("Запазени страници "+Object.keys(parts).length+" от "+pages.length);
+  }catch(e){message((e instanceof Error?e.message:"Неуспешна връзка.")+" Продължете от последната запазена страница.")}finally{toggle(false)}
+ }
+ const index=new Map(Object.values(dir?.parts||{}).flat().map(v=>[v.ean,v]));
+ const all=(dir?.rows||[]).map(x=>{
+  const v=index.get(x.ean),state=x.match!=="new"?x.match:!x.category?"missing":v?.check||"pending";
+  return {...x,state,v};
+ });
+ const by:Record<string,number>={};
+ for(const x of all)by[x.state]=(by[x.state]||0)+1;
+ const visible=all.filter(x=>(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+ const buckets=new Map<string,typeof all>();
+ for(const x of visible){const label=x.leaf||"—";if(!buckets.has(label))buckets.set(label,[]);buckets.get(label)!.push(x)}
+ const ready=visible.filter(x=>x.state==="ok").slice(0,200);
+ return <details className="card"><summary>Цял каталог · проверка и подготовка на партиди</summary>
+ <p>Проверката е независима от активния XML. Запазва резултатите за текущия каталог по 200 записа и не изпраща данни в eMAG. Преди импорт Hub проверява повторно данните в Shopify.</p>
+ <button className="btn" disabled={busy} onClick={()=>run()}>Зареди целия каталог</button>{" "}
+ <button className="btn" disabled={busy} onClick={()=>run(true)}>Провери всички нови с категория</button>{" "}
+ <button className="btn" disabled={busy} onClick={()=>run(true,true)}>Повтори проверката отначало</button>
+ <p role="status">{note}</p>
+ {dir&&<><p>Общо {all.length} · Налични {all.filter(x=>x.qty>0).length} · Проверени {index.size} · {Object.entries(by).map(([k,n])=>(names[k]||k)+" ("+n+")").join(" · ")}</p>
+ <label><input type="checkbox" checked={local} onChange={e=>physical(e.target.checked)}/> Само физическа наличност</label>{" "}
+ <select aria-label="Статус в целия каталог" value={group} onChange={e=>filter(e.target.value)}><option value="">Всички статуси</option>{Object.entries(by).map(([k,n])=><option key={k} value={k}>{names[k]||k} ({n})</option>)}</select>{" "}
+ <select aria-label="Категория в целия каталог" value={cat} onChange={e=>category(e.target.value)}><option value="">Всички категории</option>{Object.entries(categoryLabels).map(([k,n])=><option key={k} value={k}>{k} · {n}</option>)}</select>
+ <input placeholder="Търси във всички страници" value={q} onChange={e=>search(e.target.value)}/>
+ <button className="btn" onClick={()=>view(mode==="rows"?"groups":"rows")}>{mode==="rows"?"Групирай по Shopify":"Покажи редове"}</button>
+ <p>Избрани {visible.length} · Готови в избора {visible.filter(x=>x.state==="ok").length}</p>
+ <div style={{overflow:"auto",maxHeight:460}}>
+ {mode==="groups"?<table><thead><tr><th>Група Shopify</th><th>Брой</th><th>Примерни имена</th></tr></thead><tbody>{Array.from(buckets).sort((a,b)=>b[1].length-a[1].length).map(([k,r])=><tr key={k}><td>{k}</td><td>{r.length}</td><td>{Array.from(new Set(r.map(x=>x.title))).slice(0,3).join(" | ")}</td></tr>)}</tbody></table>:
+ <table><thead><tr>{["EAN","SKU","Вариант Shopify","Заглавие","Марка","Група Shopify","BG","Категория","Статус","Бройки XML","EUR с ДДС","Опция"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{visible.slice(0,500).map(x=><tr key={x.ean}>{[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,names[x.state]||x.state,x.v?.units,x.v?.gross?(x.v.gross/100).toFixed(2):"",x.v?.label].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table>}
+ </div>
+ {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
+ <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label]))}/></details>
+ {group==="ok"&&cat&&ready.length>0&&<button className="btn" disabled={locked||busy} onClick={()=>{if(window.confirm("Проверих първите "+ready.length+" готови продукта в избраната категория. Да подготвя XML за 4 часа?"))start({key:dir.key,page:0,finish:dir.finish,codes:ready.map(x=>x.ean)})}}>Подготви XML от проверените в категорията ({ready.length})</button>}</>}
+ </details>
+}
