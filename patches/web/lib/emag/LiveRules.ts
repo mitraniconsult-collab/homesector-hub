@@ -1,7 +1,7 @@
 export type Offer={offerId:string;ean:string;pnk:string;sku:string;status:string}
-export type Meta={id:string;ean:string;pnk:string;stock:number;lo?:string;hi?:string;exact?:string;sale:number;min:number;max:number;best:number;fee?:number;buy?:string}
-export type Live={cost?:string|null;ean:string;variant:string;sku:string;title:string;gross:string;taxable:boolean;online:boolean;status:string;qty:number|null}
-export type Decision={id:string;ean:string;pnk:string;title:string;qty:number|null;variant:string;stock:number|null;sale:number|null;gross:number|null;net:number|null;min:number|null;max:number|null;best:number|null;reason:string;target:number|null;price:number|null;exact?:string;buy?:string;fee?:number}
+export type Meta={verifiedAt?:number;handling?:number;id:string;ean:string;pnk:string;stock:number;lo?:string;hi?:string;exact?:string;sale:number;min:number;max:number;best:number;fee?:number;buy?:string}
+export type Live={inventoryPolicy?:string;dispatchUntil?:number;cost?:string|null;ean:string;variant:string;sku:string;title:string;gross:string;taxable:boolean;online:boolean;status:string;qty:number|null}
+export type Decision={handling?:number;policy?:string;review?:boolean;id:string;ean:string;pnk:string;title:string;qty:number|null;variant:string;stock:number|null;sale:number|null;gross:number|null;net:number|null;min:number|null;max:number|null;best:number|null;reason:string;target:number|null;price:number|null;exact?:string;buy?:string;fee?:number}
 export function valid(e:string){
  return /^(?:\d{8}|\d{12,14})$/.test(e)&&[...e].reverse().reduce((s,c,i)=>s+Number(c)*(i%2?3:1),0)%10===0
 }
@@ -26,6 +26,9 @@ export function eligible(offers:Offer[]){
  }
  return offers.filter(o=>o.status==="1"&&o.pnk&&valid(o.ean)&&n.get("e"+o.ean)===1&&n.get("p"+o.pnk)===1)
 }
+export function dispatchReady(v:Pick<Live,"dispatchUntil"|"inventoryPolicy">){
+ return v.inventoryPolicy==="CONTINUE"&&Number.isSafeInteger(v.dispatchUntil)&&Number(v.dispatchUntil)>Date.now();
+}
 export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
  const by=new Map<string,Live[]>(), seen=new Set<string>();
  for(const v of live){
@@ -37,7 +40,9 @@ export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
  return offers.map(o=>{
    const id=o.offerId,m=map.get(id),vs=by.get(o.ean)||[],v=vs.length===1?vs[0]:undefined;
    const gross=cents(v?.gross),net=Math.round(gross*5/6);
-   const row:Decision={id,ean:o.ean,pnk:o.pnk,title:v?.title||"",qty:v?.qty??null,variant:v?.variant||"",stock:m?.stock??null,sale:m?.sale??null,gross:gross>0?gross:null,net:gross>0?net:null,min:m?.min??null,max:m?.max??null,best:m?.best??null,reason:"",target:null,price:null,fee:m?.fee,buy:m?.buy};
+   const lower=!!m&&m.best>0&&m.best<=m.sale;
+   const review=lower||Number(m?.buy?.split("/")[0])>1;
+   const row:Decision={policy:v?.inventoryPolicy,handling:m?.handling,review,id,ean:o.ean,pnk:o.pnk,title:v?.title||"",qty:v?.qty??null,variant:v?.variant||"",stock:m?.stock??null,sale:m?.sale??null,gross:gross>0?gross:null,net:gross>0?net:null,min:m?.min??null,max:m?.max??null,best:m?.best??null,reason:"",target:null,price:null,fee:m?.fee,buy:m?.buy};
    const skip=(reason:string)=>({...row,reason});
    if(!v)return skip(vs.length?"Дублиран EAN":"Без съвпадение");
    if(!m||m.ean!==o.ean||m.pnk!==o.pnk)return skip("Без сверка с eMAG");
@@ -53,24 +58,36 @@ export function compare(offers:Offer[],meta:Meta[],live:Live[]):Decision[]{
    }
    const offline=v.status!=="ACTIVE"||!v.online;
    if(!offline&&!Number.isSafeInteger(v.qty))return skip("Неизвестна наличност");
-   if(offline||Number(v.qty)<=0){
-      if(!m.stock)return skip("Вече нулева");
+   const conflict=["3227","2579","2583","2584"].includes(id)||["3560238544181","3560238338575"].includes(o.ean);
+   const requested=!offline&&Number(v.qty)<=0&&v.inventoryPolicy==="CONTINUE";
+   const backorder=requested&&dispatchReady(v)&&m.handling===10;
+   // Offer-light cannot change handling time. Require the exact eMAG setting before restocking.
+   if(conflict||offline||Number(v.qty)<=0&&!backorder){
+      const reason=conflict?"Сверка на модела или цвета":offline?"Спрян в Shopify":requested?
+       (dispatchReady(v)?"Задайте 10 дни в eMAG":"Чака потвърждение до 10 дни"):"Изчерпан";
+      if(!m.stock)return skip(requested||conflict?reason:"Вече нулева");
       if(hasLimits&&(m.exact&&m.lo&&m.hi?(Number(m.exact)<Number(m.lo)||Number(m.exact)>Number(m.hi)):(m.sale<m.min||m.sale>m.max)))return skip("Нулиране извън лимит");
       if(!hasLimits&&(!m.exact||m.min!==-1||m.max!==-1||["271","259"].includes(id)))return skip("Проверка за нулиране");
-      return {...row,exact:m.exact,reason:!hasLimits?"Само нулиране без лимити":offline?"Спрян в Shopify":"Изчерпан",target:0,price:m.sale}
+      return {...row,exact:m.exact,reason,target:0,price:m.sale}
    }
    if(!v.taxable||gross<=0)return skip("Проверка ДДС");
    if(!hasLimits)return skip("Липсващи лимити");
-   if(net<m.min)return skip("Под минимума");
-   if(net>m.max)return skip("Над максимума");
-   if(Math.round(net*6/5)!==gross)return skip("Разлика от 1 цент");
-   if(!m.stock)return skip("Нулева в eMAG");
-   if(Math.abs(net-m.sale)*100>m.sale*25)return skip("Разлика над 25%");
+   const sole=m.buy==="1/1"&&m.stock>0&&!review&&!!m.verifiedAt&&m.verifiedAt<=Date.now()&&Date.now()-m.verifiedAt<86400000;
+   // Gross price is rounded once, then converted to a four-decimal net EUR price.
+   const wanted=Math.round(gross*5/4);
+   const candidate=(Math.round(wanted*100*5/6)/10000).toFixed(4);
    const cost=Number(v.cost),fee=Number(m.fee);
    if(!Number.isFinite(cost)||cost<=0)return skip("Без себестойност");
-   if(net*(1-(fee>0&&fee<100?fee:25)/100)<=cost*100)return skip("Риск за маржа");
+   const safe=(n:number)=>n*(1-(fee>0&&fee<100?fee:25)/100)>cost;
+   const within=(n:number)=>n>=Number(m.lo?.replace(",",".")||m.min/100)&&n<=Number(m.hi?.replace(",",".")||m.max/100);
+   const use=sole&&within(Number(candidate))&&safe(Number(candidate))&&Math.round(Number(candidate)*120)===wanted;
+   const exact=use?candidate:m.exact||(m.sale/100).toFixed(2);
+   const actual=Number(exact.replace(",","."));
+   if(!within(actual))return skip("Цена извън лимитите");
+   if(!safe(actual))return skip("Риск за маржа");
    if(Number(v.qty)>9999)return skip("Голямо количество");
-   return {...row,reason:"Синхронизация",target:v.qty,price:net}
+   const reason=review?"Ръчна проверка · Buy Button":use?"Единствен продавач · +25%":sole?"Проверка на надценката":"Запазена цена eMAG";
+   return {...row,reason:reason+(backorder?" · 3 бр. за 10 дни":""),target:backorder?3:v.qty,price:market(exact),exact}
  })
 }
 export function xml(rows:Decision[]){
@@ -78,10 +95,11 @@ export function xml(rows:Decision[]){
  return '<?xml version="1.0" encoding="UTF-8"?>\n<offers>\n'+rows.map(r=>{
   if(!/^\d+$/.test(r.id)||!Number.isSafeInteger(r.target)||r.target===null||r.target<0||!Number.isSafeInteger(r.price)||!r.price||r.price<0)throw Error("bad row");
   let sale=(r.price/100).toFixed(2);
-  if(r.target===0&&r.exact){
+  if(r.exact){
     if(market(r.exact)!==r.price)throw Error("precision");
     sale=r.exact.trim().replace(",",".")
   }
   return "<offer><vendor_ext_id>"+r.id+"</vendor_ext_id><sale_price>"+sale+"</sale_price><stock>"+r.target+"</stock></offer>"
  }).join("\n")+"\n</offers>"
 }
+
