@@ -15,6 +15,7 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  const [dir,setDir]=useState<Directory|null>(null),[busy,toggle]=useState(false),[note,message]=useState("");
  const [group,filter]=useState(""),[local,physical]=useState(false),[q,search]=useState(""),[cat,category]=useState("");
  const [proof,setProof]=useState<{selection:string;summary:string;rows:string}|null>(null);
+ const [supplier,onlySupplier]=useState(false),[offset,move]=useState(0);
  const [mode,view]=useState("rows");
  async function run(scan=false,again=false){
   toggle(true);setProof(null);message("Зареждане…");
@@ -38,10 +39,12 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  });
  const by:Record<string,number>={};
  for(const x of all)by[x.state]=(by[x.state]||0)+1;
- const visible=all.filter(x=>(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label,x.pnk,x.marketTitle,x.v?.missing?.join(" ")].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+ const visible=all.filter(x=>(!supplier||x.qty===0&&x.v?.units===3)&&(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label,x.pnk,x.marketTitle,x.v?.missing?.join(" ")].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
  const buckets=new Map<string,typeof all>();
  for(const x of visible){const label=x.leaf||"—";if(!buckets.has(label))buckets.set(label,[]);buckets.get(label)!.push(x)}
- const ready=visible.filter(x=>x.state==="ok").slice(0,200);
+ const eligible=visible.filter(x=>x.state==="ok");
+ const from=offset<eligible.length?offset:0;
+ const ready=eligible.slice(from,from+200);
  const selection=JSON.stringify({key:dir?.key,finish:dir?.finish,codes:ready.map(x=>x.ean)});
  async function preview(){
   toggle(true);setProof(null);message("Повторна проверка и генериране на пробен XML…");
@@ -58,10 +61,11 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  <button className="btn" disabled={busy} onClick={()=>run(true,true)}>Повтори проверката отначало</button>
  <p role="status">{note}</p>
  {dir&&<><p>Общо {all.length} · Налични {all.filter(x=>x.qty>0).length} · Проверени {index.size} · {Object.entries(by).map(([k,n])=>(names[k]||k)+" ("+n+")").join(" · ")}</p>
- <label><input type="checkbox" checked={local} onChange={e=>physical(e.target.checked)}/> Само физическа наличност</label>{" "}
- <select aria-label="Статус в целия каталог" value={group} onChange={e=>filter(e.target.value)}><option value="">Всички статуси</option>{Object.entries(by).map(([k,n])=><option key={k} value={k}>{names[k]||k} ({n})</option>)}</select>{" "}
- <select aria-label="Категория в целия каталог" value={cat} onChange={e=>category(e.target.value)}><option value="">Всички категории</option>{Object.entries(categoryLabels).map(([k,n])=><option key={k} value={k}>{k} · {n}</option>)}</select>
- <input placeholder="Търси във всички страници" value={q} onChange={e=>search(e.target.value)}/>
+ <label><input type="checkbox" checked={local} onChange={e=>{physical(e.target.checked);move(0)}}/> Само физическа наличност</label>{" "}
+ <label><input type="checkbox" checked={supplier} onChange={e=>{onlySupplier(e.target.checked);move(0)}}/> Само потвърдени 3 бр. за 10 дни</label>{" "}
+ <select aria-label="Статус в целия каталог" value={group} onChange={e=>{filter(e.target.value);move(0)}}><option value="">Всички статуси</option>{Object.entries(by).map(([k,n])=><option key={k} value={k}>{names[k]||k} ({n})</option>)}</select>{" "}
+ <select aria-label="Категория в целия каталог" value={cat} onChange={e=>{category(e.target.value);move(0)}}><option value="">Всички категории</option>{Object.entries(categoryLabels).map(([k,n])=><option key={k} value={k}>{k} · {n}</option>)}</select>
+ <input placeholder="Търси във всички страници" value={q} onChange={e=>{search(e.target.value);move(0)}}/>
  <button className="btn" onClick={()=>view(mode==="rows"?"groups":"rows")}>{mode==="rows"?"Групирай по Shopify":"Покажи редове"}</button>
  <p>Избрани {visible.length} · Готови в избора {visible.filter(x=>x.state==="ok").length}</p>
  <div style={{overflow:"auto",maxHeight:460}}>
@@ -70,10 +74,13 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  </div>
  {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
  <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label,x.pnk,x.marketTitle,x.permission,x.v?.missing]))}/></details>
+ {group==="ok"&&cat&&eligible.length>0&&<p>Позиции {from+1}–{from+ready.length} от {eligible.length}. При нова карта с потвърдено отсъствие на оферти и положително количество цената е Shopify +25%.{" "}
+ <button className="btn" disabled={busy||!from} onClick={()=>move(from-200)}>Предишни 200</button>{" "}
+ <button className="btn" disabled={busy||from+200>=eligible.length} onClick={()=>move(from+200)}>Следващи 200</button></p>}
  {group==="ok"&&cat&&ready.length>0&&<><button className="btn" disabled={busy} onClick={preview}>Проба без подаване ({ready.length})</button>
  {proof?.selection===selection&&<><p>{proof.summary}</p><details><summary>Проверени данни и характеристики</summary>
  <p>EAN, SKU, ID, категория, име, вариант, бройки, срок, евроцентове с ДДС, характеристики за допълване в eMAG. Пробата не сменя текущия фийд.</p>
  <textarea readOnly aria-label="Резултат от пробата" value={proof.rows}/></details></>}</>}
- {group==="ok"&&cat&&ready.length>0&&<button className="btn" disabled={locked||busy} onClick={()=>{if(window.confirm("Проверих първите "+ready.length+" готови продукта в избраната категория. Да подготвя XML за 4 часа?"))start({key:dir.key,page:0,finish:dir.finish,codes:ready.map(x=>x.ean)})}}>Подготви XML от проверените в категорията ({ready.length})</button>}</>}
+ {group==="ok"&&cat&&ready.length>0&&<button className="btn" disabled={locked||busy} onClick={()=>{if(window.confirm("Проверих позиции "+(from+1)+"–"+(from+ready.length)+" от готовите продукти в избраната категория. Да подготвя XML за 4 часа?"))start({key:dir.key,page:0,finish:dir.finish,codes:ready.map(x=>x.ean)})}}>Подготви XML от проверените в категорията ({ready.length})</button>}</>}
  </details>
 }
