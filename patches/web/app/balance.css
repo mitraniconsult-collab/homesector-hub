@@ -1,0 +1,65 @@
+/* Homesector — Баланс. Ограничено до галерията и регистъра на eMAG. */
+.appShell:has(.balance) {background:#f5f7f7}
+.appShell:has(.balance) .mainArea {min-width:0}
+.appShell:has(.balance) .hs-sidebar {background:#123a33;color:white}
+.appShell:has(.balance) .hs-sidebar .hs-group-label {color:#b6d2c9;font-size:12px;letter-spacing:.045em}
+.appShell:has(.balance) .hs-sidebar nav a {color:#edf6f1;border-radius:8px;line-height:1.45}
+.appShell:has(.balance) .hs-sidebar nav a:is(:hover,[aria-current="page"]) {background:#315c51;color:white}
+.balance {--primary:#126653;--stroke:#dbe4e1;--ink:#172e29;color:var(--ink);font:15px/1.5 system-ui,sans-serif;min-width:0}
+.balance :where(h1,h2,h3,p) {margin:0 0 .55em;overflow-wrap:anywhere}
+.balance h1 {font-size:clamp(24px,2.4vw,34px);line-height:1.18;letter-spacing:-.02em}
+.balance h2 {font-size:20px}
+.balance h3 {font-size:17px}
+.balance .muted,.balance .metricLabel {color:#52645f}
+.balance .card,.balanceMetrics>div {background:white;border:1px solid var(--stroke);border-radius:13px;padding:18px;min-width:0;box-shadow:none}
+.balance .pageHead,.balanceDrawerTop,.balance .actions {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.balance .pageHead,.balanceDrawerTop {justify-content:space-between}
+.balance .btn {padding:9px 13px;border-radius:8px;min-height:40px;font-size:14px;white-space:normal;line-height:1.4}
+.balance .btn.secondary {background:#fff;color:var(--ink);border:1px solid #bdccc6}
+.balance .btn.primary,.balanceFilters .btn[aria-pressed=true] {background:var(--primary);color:white;border-color:var(--primary)}
+.balance .btn:disabled {opacity:.55;cursor:not-allowed}
+.balance :is(a,button,summary,input,select,textarea):focus-visible {outline:3px solid #b47512;outline-offset:3px}
+.balance .notice {background:#fff5da;border:1px solid #ebdaa8;padding:12px 16px;color:#664719;border-radius:10px;margin:12px 0}
+.balance [role=alert] {background:#fff2ef;border-color:#ffc1ba;color:#8f2f25}
+.balance summary {cursor:pointer;font-weight:600;min-height:32px}
+.balance .balanceFilters {margin-bottom:12px}
+.balanceFilters :is(input,select) {flex:1 1 152px;min-width:0;max-width:100%;width:auto;background:white;border-radius:8px;border:1px solid #bdccc6;padding:10px;font:inherit}
+.balanceFilters input[type=search] {flex-grow:2}
+.balanceGrid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr));gap:18px;margin:18px 0;align-items:start}
+.balanceGrid .card {display:flex;flex-direction:column;gap:9px}
+.balanceGrid .card>img {height:199px!important;background:white!important}
+.balanceGrid .card>p {font-size:14px;margin:0}
+.balanceGrid a {color:#146250}
+.balanceGrid .badge {background:#e8f3ee;color:#175741;padding:4px 8px;border-radius:6px;font-size:12px}
+.balanceGrid .card .actions {gap:6px}
+.balanceGrid .card .actions:last-child .btn {flex:1 1 112px}
+.balanceGrid.compact {grid-template-columns:minmax(0,1fr);gap:10px}
+.balanceDrawer {margin:0 0 0 auto;inset:0;width:min(640px,100%);height:100dvh;max-height:100dvh;max-width:100%;border:0;background:#f4f7f6;color:var(--ink);padding:0 16px 40px;overflow:auto;overscroll-behavior:contain}
+.balanceDrawer::backdrop {background:#102a2473}
+.balanceDrawerTop {padding:14px 0;position:sticky;top:0;background:#f4f7f6;z-index:2}
+.balanceDrawer input,.balanceDrawer select,.balanceDrawer textarea {max-width:100%;min-width:0}
+.balanceMetrics,.socialBalance .grid.cards {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0}
+.balanceMetrics strong,.balance .metric {display:block;font-size:24px;color:var(--primary);font-variant-numeric:tabular-nums}
+.emagBalance table {width:100%;border-collapse:separate;border-spacing:0;font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.emagBalance :is(th,td) {padding:10px 12px;border-bottom:1px solid var(--stroke);vertical-align:top;text-align:left}
+.emagBalance th {position:sticky;top:0;z-index:1;background:#e8f1ed;color:#153f35;white-space:nowrap}
+.emagBalance tbody tr:nth-child(even) {background:#f7faf9}
+.emagBalance tbody tr:is(:hover,:focus-within) {background:#e8f6ef}
+.emagBalance :is(div,details):has(>table) {max-width:100%;overflow:auto}
+@media(min-width:950px){
+.balanceGrid.compact article.card {display:grid;grid-template-columns:130px minmax(0,1fr) minmax(200px,28%);column-gap:18px}
+.balanceGrid.compact article.card>* {grid-column:2}
+.balanceGrid.compact article.card>img {grid-area:1/1/5/2;height:122px!important}
+.balanceGrid.compact article.card>.actions:last-child {grid-area:1/3/5/4;align-content:center}
+}
+@media(max-width:850px){.balanceMetrics,.socialBalance .grid.cards {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.balance .card,.balanceMetrics>div {padding:12px}.balance .actions .btn {min-height:44px}}
+.balanceFilters .balanceCheck {display:flex;align-items:center;gap:7px;min-height:40px;cursor:pointer}
+.balanceFilters .balanceCheck input[type=checkbox]{width:17px;height:17px;flex:none;accent-color:var(--primary);padding:0}
+.balanceGrid details summary,.balanceNote summary{font-size:14px;color:#405c55;min-height:26px}
+.balanceGrid .card>h3 {font-weight:620;letter-spacing:-.02em;line-height:1.4;margin:0}
+.balanceGrid .card .actions:has(img){flex-wrap:wrap}
+.balanceGrid .card .actions button[aria-pressed] {line-height:0}
+.balance .balanceDrawer .actions > * {max-width:100%}
+.balance .balanceDrawer :is(p,a,span,div){overflow-wrap:anywhere}
+.balance :is(input,textarea,select){box-sizing:border-box}
+@media(max-width:600px){.balance .pageHead .actions,.balance .balanceFilters {width:100%}.balance .balanceFilters input[type=search]{flex-basis:100%}.balanceGrid .card>img {height:175px!important}}

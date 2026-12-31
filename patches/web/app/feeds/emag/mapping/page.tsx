@@ -46,7 +46,7 @@ export default function EmagMapping() {
     } catch (e) { setError(e instanceof Error ? e.message : "Грешка при съпоставянето"); }
     finally { setBusy(false); }
   }
-  return <><div className="pageHead"><div><h1>eMAG — регистър на офертите</h1><p>Защитен импорт на идентификаторите от eMAG. Не променя оферти или фийдове.</p></div></div>
+  return <section className="balance emagBalance"><div className="pageHead"><div><h1>eMAG — регистър на офертите</h1><p>Защитен импорт на идентификаторите от eMAG. Не променя оферти или фийдове.</p></div></div>
     <div className="grid two"><div className="card stack"><h2>Последен импорт</h2>
       {registry.imported ? <><strong>{registry.count?.toLocaleString("bg-BG")} оферти</strong><p>{registry.active?.toLocaleString("bg-BG")} активни</p><p className="muted">{registry.uploadedAt && new Date(registry.uploadedAt).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })}</p></> : <p className="muted">Все още няма записан регистър.</p>}
     </div><div className="card stack"><h2>Качи eMAG експорт</h2><label className="field">XLSX от „Актуализиране на оферти, цени и наличности“
@@ -61,9 +61,14 @@ export default function EmagMapping() {
         <p className="muted">Проверено: {comparison.checkedAt && new Date(comparison.checkedAt).toLocaleString("bg-BG", { timeZone: "Europe/Sofia" })}</p></>}
       {error && <div className="notice" role="alert">{error}</div>}
     </div>
+    <section aria-label="Проверка на съответствията" className="balanceMetrics">
+      <div>Оферти в регистъра<strong>{registry.count ?? "—"}</strong></div>
+      <div>Съвпадения по EAN<strong>{comparison.ready ? comparison.matched ?? "—" : "—"}</strong></div>
+      <div>Двусмислени<strong>{comparison.ready ? comparison.ambiguous ?? "—" : "—"}</strong></div>
+      <div>Без EAN<strong>{comparison.ready ? comparison.missingEan ?? "—" : "—"}</strong></div>
+    </section>
     <Control/>
     {registry.uploadedAt && <ShopPreview key={registry.uploadedAt} stamp={registry.uploadedAt} />}
     <div className="notice" style={{ marginTop: 20 }}>Автоматичното публикуване остава изключено. Само уникалните EAN съвпадения могат да преминат към следващ етап на одобрение.</div>
-  </>;
+  </section>;
 }
-

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./balance.css";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, validSession } from "@/lib/hubAuth";
 import Sidebar from "@/components/Sidebar";
