@@ -327,7 +327,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
    add("Парфюм",scent||"Ароматизиран");
   }
  }
- if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|домашната декорация|на дневната|на етажерка или на бюро|над мебелите|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
+ if(category==="3499"&&!/не (?:е |са )?(?:подходящ[аио]? )?за |не се препоръчва|външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за (?:декорация на )?интериор|на закрито|вътрешна употреба|за дома|домашната декорация|на дневната|на етажерка или на бюро|над мебелите|в интериора|интериорна декорация/u.test(all))add("Употреба","Интериор");
  if(category==="1550"&&/кварцов механизъм|кварцов часовник/u.test(all))add("Механизъм","Кварц");
  if(category==="1525"){
   put("Брой рафтове","нива","брой нива");
@@ -549,7 +549,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
   }
  }
  if(category==="1549"&&/картина с рамка /u.test(all)&&!/без рамка/u.test(all))add("Тип рамка","С рамка");
- if(category==="3499"&&!/външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за интериорна употреба|рафт с книги или работно бюро/u.test(body))add("Употреба","Интериор");
+ if(category==="3499"&&!/не (?:е |са )?(?:подходящ[аио]? )?за |не се препоръчва|външн|екстериор|открито|терас|градин|балкон/u.test(all)&&/за интериорна употреба|рафт с книги или работно бюро/u.test(body))add("Употреба","Интериор");
  if(category==="3417"&&/^мултифункционална детска нощна лампа /u.test(head))add("Тип продукт","Нощна лампа");
  if(category==="366"&&/^led стенна лампа /u.test(head)){
   add("Тип продукт","Аплик");
@@ -647,7 +647,8 @@ export function attributes(category:string,p:Product,description:string,schemas:
   }
   if(!candidates.size&&!official&&schema?.allowed&&values.length&&!/<details\b/iu.test(description)){
    const suggested=furnitureBG(category,id,name,p.title,description,values)??typesBG(category,id,name,p.title,clean,values)??detailBG(category,id,name,p.title,clean,values);
-   if(suggested&&values.includes(suggested))candidates.add(norm(suggested));
+   const height=category==="3514"&&id===6779?p.title.match(/,\s*(\d+(?:[.,]\d+)?)\s*(?:см|cm)\s*$/iu):null;
+   if(suggested&&values.includes(suggested)&&(!height||Number(height[1].replace(",","."))===parseFloat(suggested.replace(",","."))))candidates.add(norm(suggested));
   }
   // A clip count is not drying length. Accept only an explicit, unambiguous
   // capacity in metres and only when it also matches an allowed eMAG value.
