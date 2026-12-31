@@ -30,5 +30,175 @@ export const brandMovies = [
     "media": "https://cdn.shopify.com/videos/c/vp/add964c204304c1186a8f473486534dc/add964c204304c1186a8f473486534dc.HD-720p-2.1Mbps-92758914.mp4",
     "sku": "160814",
     "variant": "52152253874443"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Компресирано модул двуместно канапе atmosphera Miroa, Шенил, Бежов",
+    "url": "https://homesector.bg/products/bench-atmosphera-miroa-chenille-beige",
+    "media": "https://cdn.shopify.com/videos/c/vp/d3689ce04f5747f99642641791e48801/d3689ce04f5747f99642641791e48801.HD-720p-4.5Mbps-61819750.mp4",
+    "sku": "214246A",
+    "variant": "52650339795211"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Компресирано модул канапе atmosphera Miroa, Шенил, Бежов",
+    "url": "https://homesector.bg/products/compressed-sofa-atmosphera-miroa-chenille-beige",
+    "media": "https://cdn.shopify.com/videos/c/vp/32876144d00e4019a3782902b8b6df27/32876144d00e4019a3782902b8b6df27.HD-720p-4.5Mbps-61830370.mp4",
+    "sku": "214245A",
+    "variant": "52650349920523"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Въртящ се фотьойл atmosphera Harper, Кордурой, Бежов",
+    "url": "https://homesector.bg/products/swivel-armchair-atmosphera-stelan-chenille-beige",
+    "media": "https://cdn.shopify.com/videos/c/vp/832c7564ea95423c843f09b3dc39a6a1/832c7564ea95423c843f09b3dc39a6a1.HD-720p-4.5Mbps-61830866.mp4",
+    "sku": "214212A",
+    "variant": "52650351264011"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Детско легло Монтесори Atmosphera Ilan, 90x190 см",
+    "url": "https://homesector.bg/products/dietsko-lieghlo-atmosphera-ilan-90x190-cm",
+    "media": "https://cdn.shopify.com/videos/c/vp/1067a78de29e4d7995c16835ec45682f/1067a78de29e4d7995c16835ec45682f.HD-720p-1.6Mbps-62451271.mp4",
+    "sku": "174096",
+    "variant": "45916941025547"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Пуф atmosphera Joao, Метал, Черен",
+    "url": "https://homesector.bg/products/puf-atmosphera-joao-mietal-chierien",
+    "media": "https://cdn.shopify.com/videos/c/vp/806f3c97ff624fe9b37e0b93c5c6ed3c/806f3c97ff624fe9b37e0b93c5c6ed3c.HD-720p-1.6Mbps-63249330.mp4",
+    "sku": "192924A",
+    "variant": "52084909998347"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Разтегателна трапезна маса atmosphera Rikaya, Акация, 180x230 cm",
+    "url": "https://homesector.bg/products/extendable-dining-table-atmosphera-rikaya-acacia-180x230-cm",
+    "media": "https://cdn.shopify.com/videos/c/vp/b4b7590674da4f2b96b46f86218eece4/b4b7590674da4f2b96b46f86218eece4.HD-720p-4.5Mbps-86856968.mp4",
+    "sku": "213036",
+    "variant": "52650386686219"
+  }
+];
+export const jjaClips = [
+  {
+    "brand": "Atmosphera",
+    "title": "Фотьойл Muzi · зелено кадифе",
+    "url": "https://www.atmosphera.com/fr/p/fauteuil-xl--muzi--114303.html",
+    "source": "https://www.dailymotion.com/video/xc59ibi",
+    "sku": "207360D",
+    "variant": "53474741125387"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Фотьойл Muzi · бяло кадифе",
+    "url": "https://www.atmosphera.com/fr/p/fauteuil-xl--muzi--97876.html",
+    "source": "https://www.dailymotion.com/video/xc59hgi",
+    "sku": "207360A",
+    "variant": "52084909342987"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Декоративен панел Colva",
+    "url": "https://www.atmosphera.com/fr/p/panneau-decoratif-tasseaux-bois--colva--95997.html",
+    "source": "https://www.dailymotion.com/video/xa06aty",
+    "sku": "205658",
+    "variant": "52108160565515"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Разтегателен диван Milo",
+    "url": "https://www.atmosphera.com/fr/p/canape-convertible--milo--114973.html",
+    "source": "https://www.dailymotion.com/video/xaewn0m",
+    "sku": "223606A",
+    "variant": "53381381325067"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Диван Solka",
+    "url": "https://www.atmosphera.com/fr/p/canape--solka--114978.html",
+    "source": "https://www.dailymotion.com/video/xake9i6",
+    "sku": "223607C",
+    "variant": "53381382340875"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Маса Sabor",
+    "url": "https://www.atmosphera.com/fr/p/table-a-manger-extensible--sabor--50741.html",
+    "source": "https://www.dailymotion.com/video/x9zjz3e",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Маса Itaguai",
+    "url": "https://www.atmosphera.com/fr/p/table-a-manger-extensible--itaguai--107289.html",
+    "source": "https://www.dailymotion.com/video/x9zjz3q",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "5five",
+    "title": "Етажерка с шест коша",
+    "url": "https://www.5five.com/fr/p/meuble-etagere-avec-6-paniers-bambou-3389.html",
+    "source": "https://www.dailymotion.com/video/x91svfg",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "5five",
+    "title": "Бамбукова стойка за бутилки",
+    "url": "https://www.5five.com/fr/p/rangement-32-bouteilles-bambou-2613.html",
+    "source": "https://www.dailymotion.com/video/x9ess38",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "5five",
+    "title": "Кутия Eske",
+    "url": "https://www.5five.com/fr/p/boite-carree-hermetique-2l-2335.html",
+    "source": "https://www.dailymotion.com/video/x9esseq",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Hespéride",
+    "title": "Маса Evasion",
+    "url": "https://www.hesperide.com/fr/p/table-de-jardin-evasion-lin---argile-89281.html",
+    "source": "https://www.dailymotion.com/video/x9fv5fi",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Hespéride",
+    "title": "Пергола Evora",
+    "url": "https://www.hesperide.com/fr/p/pergola-bioclimatique-manuelle-evora-honey-96006.html",
+    "source": "https://www.dailymotion.com/video/x9rxg0e",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Hespéride",
+    "title": "Чадър Melhia",
+    "url": "https://www.hesperide.com/fr/p/parasol-deporte-rectangulaire-inclinable-melhia-lin-91790.html",
+    "source": "https://www.dailymotion.com/video/x9rxgda",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Hespéride",
+    "title": "Ракла Edenio",
+    "url": "https://www.hesperide.com/fr/p/coffre-de-rangement-edenio-laurier-95838.html",
+    "source": "https://www.dailymotion.com/video/x9zkbxu",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Празнична декорация",
+    "url": "https://www.atmosphera.com/fr/c/Page-marque/l-univers-atmosphera/et-votre-interieur-prend-toute-sa-valeur-400.html",
+    "source": "https://www.dailymotion.com/video/xc4hqwe",
+    "sku": "",
+    "variant": ""
   }
 ];

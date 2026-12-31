@@ -53,6 +53,7 @@ function clean(c: any) {
   )
     throw Error();
   return {
+    schedule:c.schedule!==false,
     page: c.page,
     mode: c.mode,
     min: c.min,
@@ -68,7 +69,7 @@ function clean(c: any) {
 }
 async function config() {
   const r = await get(key, { access: "private", useCache: false });
-  if (!r) return null;
+  if (!r) return clean({schedule:true,page:1,mode:'manual',min:5,limit:12,stock:2,strict:false,skin:'cinema',brand:'',hide:[],sec:15,pins:[{"id": "52097643643147", "handle": "pomoshchna-masa-atmosphera-alix-o38-sm"}, {"id": "53311246532875", "handle": "огледало-за-стена-atmosphera-homy-mdf-70-x-35-cm"}, {"id": "53474774974731", "handle": "декоративна-възглавница-atmosphera-mosai-каре-теракота-30x50-cm"}, {"id": "53462021079307", "handle": "комплект-4-чаши-secret-de-gourmet-ayla-стъкло-35-cl"}]});
   if (r.statusCode !== 200) throw Error();
   return clean(await new Response(r.stream).json());
 }
@@ -202,6 +203,7 @@ async function read(path: string,assets:Map<string,Asset>) {
           sku: v.sku || "",
           price,
           old,
+          publicPhoto:photo+(photo.includes("?")?"&":"?")+"width=850",
           ...assets.get(id),
           photo: assets.get(id)?.libraryImage || photo + (photo.includes("?") ? "&" : "?") + "width=1150",
           qty: null,
@@ -259,14 +261,13 @@ export async function GET(req: Request) {
     } catch {
       for (const x of list) x.qty = x.local = null;
     }
-    for (const x of list)
-      x.qr = await QR.toDataURL(x.link, {
+    const code=await QR.toDataURL('https://homesector.bg/yambol', {
         scale: 3,
         margin: 4,
         errorCorrectionLevel: "M",
       });
     return Response.json(
-      { cfg, rows: list, checked, failed },
+      { cfg, rows: list, checked, failed,code },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch {

@@ -60,10 +60,14 @@ s{font-size:4.9cqw;margin-left:4cqw;opacity:.63;letter-spacing:-.2cqw}
 #story{display:none}
 #tv.mood #story:before{content:'ВЕЧЕР У ДОМА';font:3cqw Arial;letter-spacing:.65cqw;display:block;margin-bottom:4cqw}
 #tv #fallback{z-index:5}
+#tv.closed{background:black}#tv.closed>*{display:none!important}.stage:has(.closed){background:black}
+#tv.cinema #foot em{font-size:2.7cqw}
 </style>
 <body><header><b>HOMESECTOR <span>TV</span></b><div class="tools"><a id="live" href="/tv/yambol" target="_blank" rel="noopener">Отвори ТВ</a><a id="hub" href="/">Към Hub</a><button id="open">Цял екран</button><button id="save" class="primary" disabled>Запази</button></div></header>
 <main><section><div class="line"><h1>Витрина Ямбол</h1><span id="state" role="status">Зареждане…</span></div>
-<div id="notice"></div><p id="libraryInfo"></p>
+<div id="notice"></div>
+<div class="box"><label><input id="schedule" type="checkbox" style="display:inline;width:auto"> Автоматична програма · София</label><p id="phase"></p>
+<p>08:00 Сутрин · 10:00 Ден · 18:00 Вечер · 21:00 Късна витрина · 23:30 Черен екран</p><a href="/yambol" target="_blank" rel="noopener">Страница за клиенти ↗</a></div><p id="libraryInfo"></p>
 <div class="box"><div class="line"><h2>Подбор на продукти</h2><select id="skin"><option value="cinema">Кино</option><option value="paper">Слонова кост</option><option value="ink">Графит</option></select></div>
 <div id="mode"><button>Автоматично</button><button>Смесено</button><button>Ръчно</button></div>
 <p id="hint"></p><br>
@@ -77,7 +81,7 @@ s{font-size:4.9cqw;margin-left:4cqw;opacity:.63;letter-spacing:-.2cqw}
 <figure><video id="movie" muted playsinline hidden referrerpolicy="no-referrer"></video><img id="hero" referrerpolicy="no-referrer" alt=""></figure>
 <div id="mast" class="line">HOMESECTOR<span>ЯМБОЛ</span></div><div id="off"></div>
 <div id="story"></div><div id="copy"><div id="brand"></div><div id="name"></div><span id="price"></span><s id="old"></s></div>
-<div id="foot" class="line"><div><strong>Сканирай и <br>поръчай онлайн</strong><em>homesector.bg</em></div><a id="link" target="_blank" rel="noopener"><img id="qr" alt="Виж офертата"></a></div>
+<div id="foot" class="line"><div><strong>Сканирай и <br>поръчай онлайн</strong><em>homesector.bg/yambol</em></div><a id="link" target="_blank" rel="noopener"><img id="qr" alt="Виж офертата"></a></div>
 <div id="fallback">HOMESECTOR<br>homesector.bg</div></div></div>
 <div class="tools"><button id="prev">←</button><button id="pause">Пауза</button><button id="next">→</button><span id="position"></span></div><p id="caption"></p></aside></main>
 <button id="exit">Назад</button>
@@ -86,6 +90,22 @@ const demo=null, kiosk=${kiosk}, $=id=>document.getElementById(id)
 const modes=['auto','mix','manual'], money=n=>(n/100).toFixed(2).replace('.',',')+' €'
 const storage='homesector-tv-v3', defaults={mode:'mix',min:5,limit:12,stock:2,strict:false,skin:'cinema',brand:'',page:1,sec:13,pins:[],hide:[]}
 const db=new Map()
+let code='',sentAt=0,phase='',lastList=''
+const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Sofia',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+function program(now=new Date()){
+ if(!c.schedule)return 'Свободен режим'
+ const t=clock.format(now)
+ return t<'08:00'||t>='23:30'?'Почивка':t<'10:00'?'Сутрин':t<'18:00'?'Ден':t<'21:00'?'Вечер':'Късна витрина'
+}
+function transmit(){
+ if(!kiosk||!ready||!playing.length||Date.now()-loaded>300000)return
+ const rotated=playing.slice(index).concat(playing.slice(0,index))
+ const cards=rotated.map(x=>({id:x.id,handle:x.handle,title:x.title,price:x.price,photo:x.publicPhoto}))
+ const key=JSON.stringify(playing.map(x=>[x.id,x.price]))
+ if(key===lastList&&Date.now()-sentAt<60000)return
+ sentAt=Date.now();lastList=key
+ fetch('/api/tv/window',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cards,sec:c.sec}),signal:AbortSignal.timeout(9000)}).then(r=>{if(!r.ok)sentAt=0}).catch(()=>{sentAt=0})
+}
 let c=structuredClone(defaults),checked=false,playing=[],index=0,timer,paused=false,ready=false,errors=0,loaded=0
 const discount=x=>x.old>x.price?100*(x.old-x.price)/x.old:0
 function eligible(x){
@@ -108,12 +128,14 @@ function show(i){
  movie.onplaying=movie.onerror=movie.onended=null
  movie.pause();movie.hidden=true;movie.removeAttribute('src');movie.load()
  $('tv').className=c.skin
+ if(kiosk&&program()==='Почивка'){$('tv').className='closed';return}
  const n=playing.length
  index=n?(i+n)%n:0
  $('position').textContent=n?(index+1)+' / '+n:'0 / 0'
  $('caption').textContent=n?'Цикъл · '+n*c.sec+' сек.':'Няма подходящи оферти'
  $('fallback').hidden=false
  if(!n){$('hero').onload=null;$('link').removeAttribute('href');return}
+ transmit()
  const x=playing[index]
  $('tv').className=c.skin
  $('tv').style.setProperty('--duration',c.sec+'s')
@@ -129,18 +151,20 @@ function show(i){
  fit()
  $('price').textContent=money(x.price);$('old').textContent=money(x.old)
  $('off').textContent='−'+Math.floor(discount(x)+1e-7)+'%'
- $('link').href=x.link;$('qr').src=x.qr
+ $('link').href='https://homesector.bg/yambol';$('qr').src=code
  $('old').hidden=$('off').hidden=!(x.old>x.price)
+ $('foot').querySelector('strong').textContent=phase==='Ден'?'Виж цялата селекция':phase==='Сутрин'?'Идеи за дома':'Сканирай и поръчай'
  if(c.skin==='cinema'&&x.clip&&!paused){
  const end=()=>{movie.hidden=true;movie.pause();$('tv').classList.remove('mood','productFilm')}
+ $('foot').querySelector('strong').textContent=phase==='Ден'?'Виж цялата селекция':phase==='Сутрин'?'Идеи за дома':'Сканирай и поръчай'
  $('story').textContent=['Време заедно','Малките детайли','Топли нюанси'][index%3]
  movie.muted=true;movie.src=x.clip
  movie.onplaying=()=>{
- if(playing[index]!==x||movie.currentTime>=5)return
+ if(playing[index]!==x||movie.currentTime>=c.sec-5)return
  movie.hidden=false;$('tv').classList.add(x.mood?'mood':'productFilm')
  }
  movie.onended=movie.onerror=end
- movie.ontimeupdate=()=>{if(movie.currentTime>=Math.min(5,c.sec-6))end()}
+ movie.ontimeupdate=()=>{if(movie.currentTime>=Math.min(phase==='Късна витрина'||phase==='Сутрин'?10:phase==='Ден'?4:6,c.sec-5))end()}
  movie.play().catch(()=>{if(playing[index]===x)end()})
  }
  if(!paused)timer=setTimeout(()=>show(index+1),c.sec*1000)
@@ -182,7 +206,18 @@ function list(){
  rows.forEach(x=>row(box,x,x.id))
 }
 function paint(startAt=0){
+ phase=program()
  playing=select()
+ if(kiosk){
+ sentAt=0
+ const rank=x=>phase==='Сутрин'||phase==='Късна витрина'?(x.mood?3:x.clip?2:1):phase==='Вечер'?discount(x):0
+ if(c.mode!=='manual'&&c.schedule){
+ const first=c.mode==='mix'?playing.filter(x=>c.pins.some(p=>p.id===x.id)).length:0
+ playing=playing.slice(0,first).concat(playing.slice(first).sort((a,b)=>rank(b)-rank(a)))
+ }
+ }
+ $('phase').textContent='Сега · '+phase
+ $('schedule').checked=!!c.schedule
  if(!kiosk){
  $('notice').textContent=(demo?'Демо · 31.12.2026 · Настройките се пазят само в този браузър. ':'')+(checked?'Свързани наличности по обекти. ':'Липсва проверка по обекти. ')+(c.strict?(checked?'Артикули без потвърдени количества се пропускат.':'Строгият филтър спира всички оферти.'):'Показват се онлайн оферти, включително възможни наличности в магазина.')+(errors?' Неуспешни заявки: '+errors:'')
  $('libraryInfo').textContent=(demo?'Архив на Homesector':'Медийна библиотека')+' · '+[...db.values()].filter(x=>x.clip).length+' видеа · '+[...db.values()].filter(x=>x.libraryImage).length+' снимки. Видеата се показват в режим „Кино“.'
@@ -202,6 +237,7 @@ function paint(startAt=0){
  }
  show(Math.max(0,startAt))
 }
+$('schedule').onchange=e=>{c.schedule=e.target.checked;change()}
 function change(){$('state').textContent='Незапазени промени';paint()}
 Array.from($('mode').children).forEach((el,i)=>el.onclick=()=>{c.mode=modes[i];change()})
 for(const k of ['min','limit','sec','stock'])$(k).onchange=e=>{const el=e.target;c[k]=Math.max(+el.min,Math.min(+el.max,Math.round(+el.value)));change()}
@@ -229,7 +265,7 @@ async function request(q=''){
  if(!res.ok)throw Error()
  return res.json()
 }
-function ingest(d){for(const x of d.rows)db.set(x.id,x);errors=d.failed;checked=d.checked}
+function ingest(d){code=d.code;for(const x of d.rows)db.set(x.id,x);errors=d.failed;checked=d.checked}
 $('lookup').onclick=async()=>{
  if(demo)return list()
  try{
@@ -280,6 +316,12 @@ async function start(){
  $('state').textContent=demo?'Демонстрация':'Заредено'
  paint()
  }catch{$('state').textContent='Неуспешно зареждане';$('notice').textContent='Провери връзката с Hub и презареди.'}
+ setInterval(()=>{
+ if(!ready||phase===program())return
+ if(kiosk&&Date.now()-loaded>=300000)return
+ if(kiosk)paint()
+ else {$('phase').textContent='Сега · '+program();phase=program()}
+ },2000)
  if(kiosk){
  setInterval(()=>{if(!loaded||Date.now()-loaded>300000){playing=[];show(0)}},5000)
  let pending=false
