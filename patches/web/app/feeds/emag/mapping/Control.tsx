@@ -35,7 +35,8 @@ function DraftReview({created}:{created:number}){
  {rows.length>0&&<button className="btn" onClick={()=>exportDetails(rows)}>Експорт за проверка</button>}
  {rows.map(x=><div key={x.ean}>№{x.id} · {x.title} · {x.ean} {x.error&&" · "+x.error}{["3560233794765","3560231336684"].includes(x.ean)&&<p>Преди публикуване потвърдете категорията за резервен филтър против миризми за кош.</p>}{x.ean==="3560232745560"&&<p>Преди публикуване сверете ширината на пейката (26 или 27 см).</p>}<Fields spec={x.details}/></div>)}</div>
 }
-type CatalogData={schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;emagGross?:number;supported:boolean}[]};
+type Selection={codes:string[];page:number;finish?:number};
+type CatalogData={page:number;pages?:number;checked?:number;toCheck?:number;remaining?:number;newCount?:number;attachCount?:number;backorders?:number;schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;emagGross?:number;supported:boolean}[]};
 // Manual eMAG.bg EAN search, 2026-12-30. Informational only, never attach by title.
 const reviewLabels={access:"Необходим достъп",candidate:"Кандидат за оферта",review:"Свери варианта",conflict:"Конфликт на продукта"} as const;
 const reviewed:Record<string,{pnk:string;note:string;title:string;group:keyof typeof reviewLabels;sku:string}>={
@@ -978,41 +979,51 @@ const reviewed:Record<string,{pnk:string;note:string;title:string;group:keyof ty
   "sku": ""
  }
 };
-function Catalog({start,disabled}:{start:()=>void;disabled:boolean}){
+function Catalog({start,disabled}:{start:(selection:Selection)=>void;disabled:boolean}){
  const [filter,choose]=useState(''),[search,query]=useState('');
  const [data,set]=useState<CatalogData|null>(null);
+ const [page,go]=useState(0);
+ function turn(n:number){choose("");query("");set(null);go(n)}
  useEffect(()=>{
  let closed=false,timer:ReturnType<typeof setTimeout>;
  async function refresh(){
  try{
- const r=await fetch("/api/feeds/emag/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"catalog"})});
+ const r=await fetch("/api/feeds/emag/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"catalog",page})});
  if(!r.ok)throw Error();
  const x:CatalogData=await r.json();
  if(closed)return;
  set(x);
  if(x.phase==="running")timer=setTimeout(refresh,12000);
- }catch{if(!closed)set({phase:"failed",scanned:0,rows:[]})}
+ }catch{if(!closed)set({page,phase:"failed",scanned:0,rows:[]})}
  }
  void refresh();return ()=>{closed=true;clearTimeout(timer)}
- },[]);
- if(!data||data.phase==="running")return <p>Проверка на Shopify · {data?.scanned||0} проверени варианта</p>;
+ },[page]);
+ if(!data||data.phase==="running")return <p>Проверка на Shopify · {data?.scanned||0} проверени варианта {data?.toCheck?<> · Сверени EAN в eMAG · {data.checked} / {data.toCheck}</>:null}</p>;
  if(data.phase!=="done")return <p>Проверката е прекъсната. Няма подадени данни от нея.</p>;
  const pending=data.rows.filter(x=>x.match==="new"&&(x.check==="ok"||x.check==="deferred"));
  const visible=data.rows.filter(x=>(filter.startsWith("review:")?data.lookup==="verified"&&x.match==="hold"&&reviewed[x.ean]?.group===filter.slice(7):filter.startsWith("schema:")?x.check==="schema"&&x.emag===filter.slice(7):filter.startsWith("match:")?data.lookup==="verified"&&x.match===filter.slice(6):filter==="variants"?!!x.option&&x.check==="ok":!filter||(x.check||"missing")===filter)&&[x.ean,reviewed[x.ean]?.pnk,reviewed[x.ean]?.sku,reviewed[x.ean]?.title,x.title,x.option,x.category,x.emag,categoryLabels[x.emag||""]].join(" ").toLowerCase().includes(search.trim().toLowerCase()));
+ const ready=visible.filter(x=>x.match==="new"&&(x.check==="ok"||x.check==="deferred"));
+ const pilot=ready.find(x=>x.qty===0&&x.check==="ok")||ready.find(x=>x.qty===0);
+ const prepare=(codes:string[])=>start({codes,page,finish:data.finished});
  const reasons:Record<string,string>={deferred:"Чернова за допълване",access:"Без достъп до категорията",schema:"Липсва схема eMAG",attributes:"Непълни характеристики",ok:"Проверен",missing:"За категоризация",option:"Опция",photo:"Снимка за варианта",changed:"Променен в Shopify",identity:"Идентификатор",commercial:"Цена или наличност",content:"Снимки или описание",dimensions:"Размери",capacity:"Капацитет",assortment:"Асортимент",product:"Статус на продукта",part:"Формат на кода",sku:"Липсва SKU",category:"Марка или категория",longTitle:"Дълго име"};
  const missingSchemas=new Map<string,number>();
  for(const x of data.rows)if(x.check==="schema"&&x.emag)missingSchemas.set(x.emag,(missingSchemas.get(x.emag)||0)+1);
  const keys=Array.from(new Set(data.rows.map(x=>x.check||"missing")));
- return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.rows.length} за обработка</summary>
- <p>{when((data.finished||0)*1000)} · Валиден уникален EAN с наличност в България · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
- <p>{data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · Преминали проверките в Hub · {data.rows.filter(x=>x.check==="ok").length} · Нови продукти · {data.lookup==="verified"?data.rows.filter(x=>x.match==="new").length:"неизвестно"} · Нови за импорт като чернови · {data.lookup==="verified"?pending.length:"неизвестно"} · От тях за допълване или сверка · {data.lookup==="verified"?pending.filter(x=>x.check==="deferred").length:"неизвестно"} · За добавяне на оферта · {data.lookup==="verified"?data.rows.filter(x=>x.match==="attach").length:"неизвестно"}</p>
+ return <details><summary>Каталог Shopify · {data.scanned} проверени · {data.remaining} за обработка</summary>
+ <p>{when((data.finished||0)*1000)} · Уникални EAN с наличност или разрешена поръчка при изчерпване · {data.total} · Вече известни или запазени · {data.excluded} · Невалиден EAN · {data.issues?.invalid||0} · Дублиран EAN · {data.issues?.ambiguous||0}</p>
+ <p>Остават {data.remaining} продукта, от които {data.backorders} по поръчка. {data.lookup==="verified"&&<>Нови в eMAG · {data.newCount} · Съществуващи без оферта · {data.attachCount}</>}</p>
+ <p>Обработка за наличните · 1 ден. При разрешени поръчки без наличност · 12 дни и 0 бр. Срокът важи след свързване на handling_time в eMAG.</p>
+ <div><button className="btn" disabled={disabled||page===0} onClick={()=>turn(page-1)}>Предишна</button> Страница {page+1} от {data.pages||1} <button className="btn" disabled={disabled||page+1>=(data.pages||1)} onClick={()=>turn(page+1)}>Следваща</button></div>
+ <p>На тази страница · {data.lookup==="verified"?"Сверено с eMAG":data.lookup==="failed"?"Неуспешна връзка с eMAG API":"Очаква настройка на eMAG API"} · Свързани категории · {data.rows.filter(x=>x.supported).length} · Преминали проверките в Hub · {data.rows.filter(x=>x.check==="ok").length} · Нови продукти · {data.lookup==="verified"?data.rows.filter(x=>x.match==="new").length:"неизвестно"} · Нови за импорт като чернови · {data.lookup==="verified"?pending.length:"неизвестно"} · От тях за допълване или сверка · {data.lookup==="verified"?pending.filter(x=>x.check==="deferred").length:"неизвестно"} · За добавяне на оферта · {data.lookup==="verified"?data.rows.filter(x=>x.match==="attach").length:"неизвестно"}</p>
  {data.schemas&&<details><summary>Допустими стойности по категории в eMAG</summary>
  {Object.entries(data.schemas).filter(([id])=>data.rows.some(x=>x.emag===id)).map(([id,s])=><details key={id}><summary>{id} · {categoryLabels[id]}</summary>
  {s.fields.map(f=><p key={f.id}>{f.id} · {f.name} {f.values.join(" | ")||"Няма списък"}</p>)}</details>)}</details>}
  {missingSchemas.size>0&&<details><summary>Липсващи схеми по категории ({missingSchemas.size})</summary>
  <p>Изберете категория, за да видите засегнатите варианти.</p>
  {Array.from(missingSchemas).sort((a,b)=>b[1]-a[1]).map(([id,count])=><button type="button" className="btn" key={id} onClick={()=>{choose("schema:"+id);query("")}}>{id} · {categoryLabels[id]} ({count})</button>)}</details>}
- {data.lookup==="verified"&&pending.length>0&&<button className="btn" disabled={disabled} onClick={start}>Подготви всички допустими нови продукти</button>}
+ {data.lookup==="verified"&&ready.length>0&&<>
+ {pilot&&<button className="btn" disabled={disabled} onClick={()=>prepare([pilot.ean])}>Проба с 0 бр. · {pilot.ean}</button>}
+ <button className="btn" disabled={disabled} onClick={()=>prepare(ready.map(x=>x.ean))}>Подготви показаните допустими чернови ({ready.length})</button></>}
  <div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap",marginBlock:12}}>
  <input aria-label="Търсене в каталога" placeholder="EAN, PNK, SKU, име или категория" value={search} onChange={e=>query(e.target.value)}/>
  <select aria-label="Резултат от проверката" value={filter} onChange={e=>choose(e.target.value)}><option value="">Всички</option>{filter.startsWith("schema:")&&<option value={filter}>Липсва схема · {categoryLabels[filter.slice(7)]}</option>}{data.lookup==="verified"&&<><option value="match:new">Нови продукти</option><option value="match:attach">Съществуващи без оферта</option><option value="match:hold">За ръчна проверка в eMAG</option>{Object.entries(reviewLabels).map(([k,label])=><option key={k} value={"review:"+k}>{label} ({data.rows.filter(x=>x.match==="hold"&&reviewed[x.ean]?.group===k).length})</option>)}</>}<option value="variants">Проверени варианти ({data.rows.filter(x=>x.option&&x.check==="ok").length})</option>{keys.map(k=><option key={k} value={k}>{reasons[k]||k} ({data.rows.filter(x=>(x.check||"missing")===k).length})</option>)}</select>
@@ -1056,11 +1067,11 @@ function NewBatch(){
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):q.until?"XML е изтекъл. Проверете в eMAG дали е приет, преди да приключите партидата.":"Няма активна партида.";
  useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));setNext(x.next||0);if(x.until>0){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
- async function submit(action:string,prices?:unknown):Promise<void>{
+ async function submit(action:string,prices?:unknown,selection?:Selection):Promise<void>{
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
- const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes,finish:active?.created,approved:prices??entries.map(x=>x.b)})});
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
  if(action==="retryRejected"&&q.changes){
   if(prices)throw Error("Междувременно цените се промениха. Проверете отново.");
@@ -1078,7 +1089,7 @@ function NewBatch(){
  {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <p>Масовият импорт №1752 включва и чернови с непълни характеристики, размери за сверка или изрично обозначен асортимент. След импорта попълнете липсващите полета и проверете GPSR преди публикуване.</p>
  {active&&<DraftReview key={active.created} created={active.created}/>}
- <Catalog disabled={!!active||busy} start={()=>void submit("auto")}/>
+ <Catalog disabled={!!active||busy} key={active?.created||0} start={selection=>void submit("auto",undefined,selection)}/>
  {active&&active.until<=Date.now()&&<button className="btn" disabled={busy} onClick={()=>{
   if(window.confirm("Проверих отчета на eMAG за тази партида. Всички продукти са отхвърлени и няма приети редове. Да проверя отново същите продукти и да отворя XML за 4 часа? След това сверете категориите преди нов импорт."))void submit("retryRejected")
  }}>Повтори изцяло отказана партида</button>}

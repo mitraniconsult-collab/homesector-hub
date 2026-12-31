@@ -1,7 +1,7 @@
 import {attributes,type Schemas} from "./Characteristics";
 import {read,save} from "@/lib/emag/LiveService";
 import {classify,categoryLabels} from "./Categories";
-import {feedPart,feedVariant,mirrorSpec,listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
+import {draftTerms,feedPart,feedVariant,mirrorSpec,listings,descriptionFor,variantLabel,listingId,reviewed,type Item,type Approval} from "@/lib/emag/ListingRules";
 import {valid,cents,type Offer} from "@/lib/emag/LiveRules";
 export type Batch={lastImport?:number;created:number;until:number;stamp:string;items:Approval[];reserved:Approval[]};
 const added=[["3501","3560234516465","151509b"],["3500","3560234489370","138954B"],["3499","3560238941072","r0000388323"],["3498","3560239416302","S7910518"],["3497","3560238663332","160455A"],["3496","3560232624650","34014"],["3495","3560233568748","3560233568748"],["3494","3560232953378","18310677337"],["3493","3560232859212","244527"],["3492","3560232576690","189705"],["3491","3560238703212","161007"],["3490","3560234485969","JJ-146501-6875"],["3489","3560239470663","35319"],["3488","3560231039844","3560231039844"],["3487","3560231100537","210368-jja"],["3486","3560238336410","163962l"],["3485","3560238333129","ZENT-ATM-LU-1"],["3484","3560232695278","39488"],["3483","3560232708084","174973b"],["3482","3560231551544","110341a"]];
@@ -66,7 +66,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    }
    if(!legacy&&(v.sku.length>25||/[\s,;]/.test(v.sku)))throw Error("part");
    const original=pending?.find(x=>x.ean===ean);
-   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),units:v.qty||0};
+   const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross)}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
    if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
    const details=attributes(category,v,descriptionFor(v),schemas);
@@ -82,14 +82,14 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
 }
 
 type Candidate={ean:string;title:string;variant:string;sku:string;brand:string;category:string;qty:number;match?:"owned"|"attach"|"hold"|"new";pnk?:string};
-type Scan={phase:string;scanned:number;finished?:number;issues?:Record<string,number>;lookup?:string;rows?:Candidate[]};
+type Scan={checked?:number;toCheck?:number;phase:string;scanned:number;finished?:number;issues?:Record<string,number>;lookup?:string;rows?:Candidate[]};
 export async function discover(){
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
  if(!base||!token)throw Error("config");
  const resp=await fetch(base+"/emag/catalog-bg",{method:"POST",cache:"no-store",headers:{authorization:"Bearer "+token},signal:AbortSignal.timeout(12000)});
  if(!resp.ok)throw Error("catalog");
  const s=await resp.json() as Scan;
- if(s.phase!=="done")return {phase:s.phase,scanned:s.scanned,rows:[] as Candidate[]};
+ if(s.phase!=="done")return {phase:s.phase,scanned:s.scanned,checked:s.checked,toCheck:s.toCheck,rows:[] as Candidate[]};
  if(!s.rows||!s.finished||Math.abs(Date.now()-s.finished*1000)>21660000)throw Error("expired");
  const registry=await read<{offers:Offer[]}>("offer-registry"),q=await read<Batch>("listing-queue");
  if(!registry?.offers.length)throw Error("registry");
@@ -102,6 +102,9 @@ export async function discover(){
  const seen=new Set<string>(),repeated=new Set<string>();
  for(const x of rows)for(const k of keys(x)){if(seen.has(k))repeated.add(k);seen.add(k)}
  for(const x of rows)if(x.match==="new"&&keys(x).some(k=>repeated.has(k)))x.match="hold";
+ // Keep eligible new articles together. Ties preserve local stock and EAN order.
+ const priority=(v:Candidate)=>v.match==="new"?(supported(v)?0:1):v.match==="attach"?2:3;
+ rows.sort((a,b)=>priority(a)-priority(b));
  return {...s,rows,total:s.rows.length,excluded:s.rows.length-rows.length};
 }
 export function supported(x:Candidate){return !!classify(x,x.brand)}

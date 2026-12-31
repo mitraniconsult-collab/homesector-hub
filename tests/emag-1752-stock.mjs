@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import {registerHooks} from "node:module";
+registerHooks({resolve(name,context,next){
+ return next(name==="./LiveRules"?"./LiveRules.ts":name,context);
+}});
+const {listings,draftTerms,listingId}=await import("../patches/web/lib/emag/ListingRules.ts");
+const v={qty:0,inventoryPolicy:"CONTINUE",variant:"55555555555555",sku:"DEMO",ean:"4006381333931",title:"Example",vendor:"Example",status:"ACTIVE",online:true,option:"Default Title",gross:"12.00",taxable:true,cost:"4.00",description:"Description",web:"https://homesector.bg/products/example",images:["https://cdn.shopify.com/example.jpg"]};
+const b={...draftTerms(v),id:listingId(v.variant),variant:v.variant,ean:v.ean,sku:v.sku,category:"1566",brand:v.vendor,phrase:v.title,gross:1200,version:2};
+const r=[{offerId:"1",ean:"other",sku:"other"}];
+const xml=(values={},approval={})=>listings(r,[{...v,...values}],[{...b,...approval}]);
+assert.match(xml(),/<stock>0<\/stock><handling_time>12<\/handling_time>/);
+assert.equal(xml({qty:-4}),xml());
+const local={qty:3,inventoryPolicy:"DENY"};
+assert.match(xml(local,draftTerms(local)),/<stock>3<\/stock><handling_time>1<\/handling_time>/);
+for(const changes of [{inventoryPolicy:"DENY"},{inventoryPolicy:undefined},{qty:1},{qty:null},{qty:0.1},{qty:-1,inventoryPolicy:"DENY"},{status:"DRAFT"},{online:false},{cost:11},{gross:"11.50"},{sku:"changed"},{images:[]}])assert.throws(()=>xml(changes));
+assert.throws(()=>xml({},draftTerms(local)));
+assert.throws(()=>xml({},{handlingDays:undefined}));
+assert.throws(()=>listings(r,[v,v],[b]));
+assert.throws(()=>listings([{...r[0],ean:v.ean}],[v],[b]));
+console.log("Passed #1752 XML, stock class, identity and commercial checks");
