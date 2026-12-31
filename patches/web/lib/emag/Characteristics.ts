@@ -1,3 +1,5 @@
+import {verified5} from "./Verified5";
+import {verified4} from "./Verified4";
 import {furnitureBG,furnitureAlias} from "./FurnitureBG";
 import {typesBG} from "./TypesBG";
 import {detailBG,detailAlias} from "./DetailBG";
@@ -563,6 +565,8 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
+ const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]):undefined;
+ const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
  const exactVariant=record&&record.sku===p.sku?record:undefined;
@@ -710,6 +714,11 @@ export function attributes(category:string,p:Product,description:string,schemas:
    }
    return key;
   }
+  // No replacement of any existing source or explicit variant facts.
+  const sourceValue=evidence?.fields[id];
+  if(sourceValue&&!official&&!candidates.size&&schema?.allowed&&values.includes(sourceValue)&&!/<details\b/iu.test(description)){
+   candidates.add(norm(sourceValue));
+  }
   const normalized=new Set(Array.from(candidates,canonical));
   const exact=Array.from(new Set(values.filter(x=>normalized.has(norm(x)))));
   if(normalized.size===1&&exact.length>1){
@@ -719,7 +728,7 @@ export function attributes(category:string,p:Product,description:string,schemas:
   const value=normalized.size===1&&exact.length===1?exact[0]:"";
   return {id,name,value,selected:value?[value]:[]};
  });
- return {manufacturer:verified?.url,source:schema&&!schema.allowed?"Без достъп":source,fields,
+ return {manufacturer:verified?.url??evidence?.url,source:schema&&!schema.allowed?"Без достъп":source,fields,
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),
   ready:!!schema?.allowed&&fields.length>0&&fields.every(f=>!!f.value)};
 }
