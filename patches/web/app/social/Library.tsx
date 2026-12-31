@@ -34,8 +34,8 @@ export default function Library({seed,clear}:{seed?:Seed;clear:()=>void}) {
   function patch(changes:Partial<Entry>) {if(entry)setEntry({...entry,...changes,approved:false});}
   return <section id="library" className="card">
   <details><summary>Интериорни и продуктови видеа от JJA · {jjaClips.length}</summary>
-  <p>Оригинали от страниците на марките. За телевизора свържете разрешен MP4 или WebM и проверете варианта преди включване.</p>
-  {jjaClips.map(m=><p key={m.source}><a target="_blank" rel="noreferrer" href={m.source}>{m.title} ↗</a> · <a target="_blank" rel="noreferrer" href={m.url}>{m.brand}</a> {m.sku}
+  <p>Връзки към марките, Instagram и TikTok, независимо от наличността. За телевизора свържете разрешен MP4 или WebM и проверете варианта преди включване.</p>
+  {jjaClips.map(m=><p key={m.source}><a target="_blank" rel="noreferrer" href={m.source}>{m.source.includes('tiktok.com')?'TikTok · ':m.source.includes('instagram.com')?'Instagram · ':''}{m.title} ↗</a> · <a target="_blank" rel="noreferrer" href={m.url}>{m.brand}</a> {m.sku}
   <button className="btn secondary" disabled={!data||busy||!!entry} onClick={()=>{
    const seed={...blank,brand:m.brand,title:m.title,url:m.source,tvVariant:m.variant,tvMood:true};
    const old=data?.entries.find(a=>recordKey(a)===recordKey(seed));

@@ -217,4 +217,238 @@ export const jjaClips = [
     "sku": "",
     "variant": ""
   }
+,
+
+  {
+    "title": "Трапезария · разтегателна маса Itaguai",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7684198628730227990",
+    "sku": "213083 (по модел)",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Есенна маса на три нива",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7685760632074833174",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Магнитно табло в рамка",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7685759515752582422",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Тапети в интериора",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7680196484708633879",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Три къта за четене",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7679075059893472535",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Десен Toile de Jouy",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7677630431461674242",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Галерия от рамки",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7675271689210432790",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Обновяване на бюрото",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7673065038248234262",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Дневна с ратан и дърво",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7667921479396347158",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Летни естествени материи",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7663523767976496417",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Дневна в крайбрежен стил",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7660878855095291158",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Лека лятна спалня",
+    "brand": "Atmosphera",
+    "source": "https://www.tiktok.com/@atmosphera_deco/video/7659699856419589398",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@atmosphera_deco"
+  },
+  {
+    "title": "Баня с подбрани аксесоари",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7686049743671135521",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Работен кът и кутии",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7685683474618944800",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Подредено перално помещение",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7683143779632565537",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Организирано антре",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7676399108189424929",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Кошове Delta",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7675680921772772641",
+    "sku": "214544 · 202467I · 206702D · 164753C",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Домашен офис",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7673075442525490465",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Организация на гаража",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7670910850777025824",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Тоалетка Dolo",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7670225768898727200",
+    "sku": "193686",
+    "variant": "53292044648715",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Подредени кухненски шкафове",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7665694420058017056",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Разделно събиране",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7664902485462568225",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Подредена работилница",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7657550257630301472",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Обзавеждане на споделено жилище",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7653049444421618977",
+    "sku": "119322 · 214544",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Бюро, гардероб и обувки",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7652037396149636384",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "title": "Съхранение в малко пространство",
+    "brand": "5five",
+    "source": "https://www.tiktok.com/@5five.france/video/7649795301087137057",
+    "sku": "",
+    "variant": "",
+    "url": "https://www.tiktok.com/@5five.france"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Ваза Amia",
+    "source": "https://www.instagram.com/atmosphera_deco/reel/DgFwpbqNLxp/",
+    "url": "https://www.instagram.com/atmosphera_deco/",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Есенен интериор",
+    "source": "https://www.instagram.com/atmosphera_deco/reel/DgAnC4Nh3Ms/",
+    "url": "https://www.instagram.com/atmosphera_deco/",
+    "sku": "",
+    "variant": ""
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Сервиз Juliette",
+    "source": "https://www.instagram.com/atmosphera_deco/reel/DgXyOFuFhdx/",
+    "url": "https://www.instagram.com/atmosphera_deco/",
+    "sku": "",
+    "variant": ""
+  }
 ];
