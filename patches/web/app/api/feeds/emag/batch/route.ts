@@ -6,6 +6,20 @@ import {discover,supported,inspect,type Batch} from "@/lib/emag/Batch";
 export const maxDuration=120;
 type Staged={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;attributes?:[number,string[]][];missing?:string[]};
 type Stage={key:string;finished:number;total:number;parts:Record<string,Staged[]>};
+function attributeKey(fields:Staged["attributes"]){
+ if(!Array.isArray(fields)||!fields.length)return;
+ const seen=new Set<number>();
+ const sorted:[number,string[]][]=[];
+ for(const field of fields){
+  if(!Array.isArray(field)||field.length!==2)return;
+  const [id,values]=field;
+  if(!Number.isSafeInteger(id)||id<=0||seen.has(id)||!Array.isArray(values)||!values.length||
+     values.some(value=>typeof value!=="string"||!value.trim())||new Set(values).size!==values.length)return;
+  seen.add(id);
+  sorted.push([id,[...values].sort()]);
+ }
+ return JSON.stringify(sorted.sort(([a],[b])=>a-b));
+}
 const digest=(rows:{ean:string;variant:string;brand:string;category:string;title:string;sku:string;qty:number;match?:string}[])=>createHash("sha256").update(JSON.stringify(rows.map(v=>[v.ean,v.variant,v.sku,v.qty,v.match,classify(v,v.brand)]))).digest("hex");
 
 function sameStock(b:{handlingDays?:number;units:number},qty:number){
@@ -114,14 +128,26 @@ export async function POST(req:Request){
   if(!s.finished||Date.now()>=s.finished*1000+21600000)return out({error:"Изтекла сверка с eMAG."},409);
   const quotes=new Map<string,number>();
   for(const v of selected)quotes.set(v.ean,s.finished*1000+21600000);
+  // Use the same feed SKU, image and gross transformations as staging.
+  // Draft inspection also returns incomplete rows, which must be rejected below.
   const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true,quotes);
+  const verified=new Map<string,string>();
+  for(const entry of x.entries){
+   const fields=entry.details?.fields;
+   const signature=attributeKey(fields?.map((f):[number,string[]]=>[f.id,f.selected]));
+   if(!entry.b||entry.reviewReason||!entry.details?.ready||!signature||
+      !fields?.every(f=>f.value===f.selected.join(" / "))||verified.has(entry.ean))
+    return out({error:"Непълни характеристики или необходима ръчна проверка."},409);
+   verified.set(entry.ean,signature);
+  }
+  if(selected.some(v=>!verified.has(v.ean)))return out({error:"Непълна проверка на характеристиките."},409);
   const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&sameStock(b,v.qty)&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
   if(items.length!==selected.length)return out({error:"Промяна при повторната проверка. Опреснете каталога."},409);
   if(saved){
    const prior=new Map(Object.values(saved.parts).flat().map(x=>[x.ean,x]));
    if(items.some(b=>{
-    const v=prior.get(b.ean),e=x.entries.find(y=>y.ean===b.ean);
-    return !v||v.variant!==b.variant||v.sku!==b.sku||v.category!==b.category||v.units!==b.units||v.gross!==b.gross||v.label!==b.option||v.check!=="ok"||!e?.details?.ready||e.reviewReason;
+    const v=prior.get(b.ean);
+    return !v||v.variant!==b.variant||v.sku!==b.sku||v.category!==b.category||v.units!==b.units||v.gross!==b.gross||v.label!==b.option||v.check!=="ok"||!!v.missing?.length||attributeKey(v.attributes)!==verified.get(b.ean);
    }))return out({error:"Сменени условия, опции или характеристики. Проверете пак."},409);
   }
   if(saved&&(!x.xml||new TextEncoder().encode(x.xml).length>4000000))return out({error:"Липсва XML или размерът е над 4 MB. Намалете избора."},409);
