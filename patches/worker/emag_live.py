@@ -9,7 +9,7 @@ QUERY = """query LiveBG($search:String!,$loc:ID!){
  shop {currencyCode taxesIncluded}
  productVariants(first:100,query:$search){
  pageInfo{hasNextPage}
- nodes{id sku barcode price taxable
+ nodes{id sku barcode inventoryPolicy price taxable
  inventoryItem{tracked unitCost{currencyCode amount} inventoryLevel(locationId:$loc){quantities(names:["available"]){quantity}}}
  product{status onlineStoreUrl title}}}}"""
 
@@ -78,7 +78,7 @@ def extract(data, batch):
         yield dict(**extra, cost=cost.get('amount') if cost.get('currencyCode') == 'EUR' else None,
                    ean=v['barcode'], variant=v['id'].split('/')[-1], sku=v['sku'],
                    title=p['title'], gross=v['price'], taxable=v['taxable'],
-                   status=status, online=bool(p['onlineStoreUrl']), qty=qty)
+                   status=status, online=bool(p['onlineStoreUrl']), qty=qty, inventoryPolicy=v.get("inventoryPolicy"))
 
 
 def read(cfg, codes, details=False, variants=False):
@@ -110,6 +110,18 @@ def read(cfg, codes, details=False, variants=False):
                 raise TimeoutError('busy')
 
 
+def draft_stock(v):
+    item = v['inventoryItem']
+    q = (item['inventoryLevel'] or {}).get('quantities', [])
+    if not item['tracked'] or len(q) != 1 or type(q[0].get('quantity')) is not int:
+        return None
+    qty = q[0]['quantity']
+    if qty > 0:
+        return qty
+    # Backorders are draft candidates only. Never invent stock or export a negative count.
+    return 0 if v.get('inventoryPolicy') == 'CONTINUE' else None
+
+
 def install_live(app, auth, config):
     @app.post('/emag/live-bg')
     def live(req: Batch, authorization: str | None = Header(default=None)):
@@ -127,7 +139,7 @@ def install_live(app, auth, config):
     import os
     import threading
     from collections import Counter
-    from emag_preview import scan
+    from emag_preview import scan, DISCOVERY
     lock = threading.Lock()
     state = {}
 
@@ -183,21 +195,21 @@ def install_live(app, auth, config):
             def progress(n):
                 with lock:
                     state['scanned'] = n
-            for v in scan(config(), progress):
+            for v in scan(config(), progress, DISCOVERY):
                 e = v.get('barcode') or ''
                 if valid(e):
                     seen[e] += 1
                 p, item = v['product'], v['inventoryItem']
                 if p['status'] != 'ACTIVE' or not p['onlineStoreUrl']:
                     continue
-                q = (item['inventoryLevel'] or {}).get('quantities', [])
-                if not item['tracked'] or not q or q[0]['quantity'] <= 0:
+                qty = draft_stock(v)
+                if qty is None:
                     continue
                 if not valid(e):
                     issues['invalid'] += 1
                     continue
                 candidates[e] = dict(ean=e, title=p['title'], variant=v['id'].split('/')[-1],
-                    sku=v['sku'] or '', brand=p['vendor'], qty=q[0]['quantity'],
+                    sku=v['sku'] or '', brand=p['vendor'], qty=qty,
                     category=(p.get('category') or {}).get('fullName') or p.get('productType') or '')
             for e in list(candidates):
                 if seen[e] != 1:
@@ -207,7 +219,11 @@ def install_live(app, auth, config):
             user, password = os.getenv('EMAG_BG_USERNAME'), os.getenv('EMAG_BG_PASSWORD')
             if user and password:
                 try:
-                    lookup(candidates, user, password)
+                    def checked(n):
+                        with lock:
+                            state.update(checked=n, toCheck=len(candidates))
+                    checked(0)
+                    lookup(candidates, user, password, checked)
                     status = 'verified'
                 except Exception as exc:
                     code = str(exc) if type(exc) is ValueError and str(exc) in ('format','unexpected','catalog','response','bucket','product','identity','incomplete') else type(exc).__name__
@@ -289,14 +305,26 @@ def ean_results(data, batch):
     raise ValueError('response')
 
 
-def lookup(rows, user, password):
+def lookup(rows, user, password, progress=None):
     codes = sorted(rows)
     with requests.Session() as session:
         for i in range(0, len(codes), 25):
             batch = codes[i:i+25]
-            resp = session.get('https://marketplace-api.emag.bg/api-3/documentation/find_by_eans',
-                params=[('eans[]', e) for e in batch], auth=(user, password),
-                timeout=(8, 50), allow_redirects=False)
+            for attempt in range(4):
+                try:
+                    resp = session.get('https://marketplace-api.emag.bg/api-3/documentation/find_by_eans',
+                        params=[('eans[]', e) for e in batch], auth=(user, password),
+                        timeout=(8, 50), allow_redirects=False)
+                    if resp.status_code not in (429, 500, 502, 503, 504) or attempt == 3:
+                        break
+                    delay = resp.headers.get('Retry-After', '')
+                    if delay and (not delay.isdigit() or int(delay) > 90):
+                        raise ValueError('catalog')
+                    time.sleep(max(int(delay or 0), 2**(attempt+1)))
+                except (requests.Timeout, requests.ConnectionError):
+                    if attempt == 3:
+                        raise
+                    time.sleep(2**(attempt+1))
             if not i or resp.status_code != 200:
                 print('emag_bg_check lookup', resp.status_code, api_signal(resp), flush=True)
             if resp.status_code != 200:
@@ -333,6 +361,8 @@ def lookup(rows, user, password):
                     rows[e].update(match='attach', pnk=matches[0]['part_number_key'], product=matches[0].get('product_name'))
                 else:
                     rows[e]['match'] = 'hold'
+            if progress:
+                progress(i + len(batch))
             time.sleep(.4)
 
 
