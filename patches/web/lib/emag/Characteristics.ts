@@ -1,3 +1,5 @@
+import {verified13} from "./Verified13";
+import {verified14} from "./Verified14";
 import {verified11} from "./Verified11";
 import {verified12} from "./Verified12";
 import {verified10} from "./Verified10";
@@ -575,7 +577,10 @@ export function attributes(category:string,p:Product,description:string,schemas:
  if(category==="1533"&&body.includes("mdf с деликатен ясенов фурнир"))add("Материал","MDF");
  if(category==="2503"&&collect("цвят").length===1)put("Основен цвят","цвят");
  const record=p.ean&&/^\d+$/.test(p.ean)?specifications[p.ean]:undefined;
- const supplier=p.ean&&/^\d+$/.test(p.ean)?(verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??verified8[p.ean]??verified9[p.ean]??verified10[p.ean]??verified11[p.ean]??verified12[p.ean]):undefined;
+ const supplier=p.ean&&/^\d+$/.test(p.ean)?(
+   verified4[p.ean]??verified5[p.ean]??verified6[p.ean]??verified7[p.ean]??
+   verified8[p.ean]??verified9[p.ean]??verified10[p.ean]??verified11[p.ean]??
+   verified12[p.ean]??verified13[p.ean]??verified14[p.ean]):undefined;
  const evidence=supplier&&supplier.sku===p.sku&&supplier.category===category?supplier:undefined;
  const trolley=category==="3426"&&/^(?:кухненска количка |количка с (?:рафтове|врати) )/u.test(head);
  // For a trolley moved from 1521, carry over its verified material only.
@@ -736,6 +741,11 @@ export function attributes(category:string,p:Product,description:string,schemas:
      "1691/6372/Инокс":["неръждаема стомана 430"],
      "3633/6372/Стъкло":["закалено стъкло"],
      "1589/6372/Памук":["дишащ памучен воал за меко падане и приятен допир."],
+     "3679/6372/Инокс":["неръждаема стомана 201","неръждаема стомана"],
+     "1525/6372/ПДЧ":["меламиново пдч e1"],
+     "3426/6372/Полиестер":["полиестер (букле)","полиестер (буклен)"],
+     "2086/6372/Дърво":["букова дървесина (hetre)"],
+     "2086/6372/Стъкло":["издръжливо стъкло, лесно за почистване и поддръжка."],
      "343/6372/Дърво":["дърво манго (manguier)"],
      "4324/6372/Бамбук":["сертифициран fsc бамбук"],
      "3426/6372/Растителни влакна":["тръстика"],
@@ -783,7 +793,9 @@ export function attributes(category:string,p:Product,description:string,schemas:
   const value=normalized.size===1&&exact.length===1?exact[0]:"";
   return {id,name,value,selected:value?[value]:[]};
  });
- return {manufacturer:verified?.url??evidence?.url,source:schema&&!schema.allowed?"Без достъп":source,fields,
+ // Storefront product pages provide variant evidence, not a manufacturer URL.
+ const manufacturer=verified?.url??evidence?.url;
+ return {manufacturer:manufacturer?.startsWith("https://homesector.bg/")?undefined:manufacturer,source:schema&&!schema.allowed?"Без достъп":source,fields,
   facts:Object.fromEntries([...facts].slice(0,40).map(([k,v])=>[k,[...v].slice(0,6)])),
   ready:!!schema?.allowed&&fields.length>0&&fields.every(f=>!!f.value)};
 }
