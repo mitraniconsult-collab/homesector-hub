@@ -14,7 +14,9 @@ export async function GET(){
 }
 export async function POST(req:Request){
  try{
- const {action,codes,approved,finish}=await req.json();
+ const {action,codes,approved,finish,page=0}=await req.json();
+ const size=200;
+ if(!Number.isSafeInteger(page)||page<0||page>10000)return out({error:"Страница"},422);
  if(action==="draftReview"){
   const q=await read<Batch>("listing-queue");
   if(!q?.until||q.created!==finish)return out({error:"Няма съвпадаща партида."},409);
@@ -23,7 +25,8 @@ export async function POST(req:Request){
  }
  if(action==="catalog"){
   const s=await discover();
-  const candidates=s.rows.filter(supported);
+  const rows=s.rows.slice(page*size,(page+1)*size);
+  const candidates=rows.filter(supported);
   const info=new Map<string,import("@/lib/emag/Characteristics").Result>();
   const prices=new Map<string,number>();
   const checks=new Map<string,string>();
@@ -37,10 +40,12 @@ export async function POST(req:Request){
     const row=candidates.find(x=>x.ean===e.ean);
     if(e.b&&hasMarginFloor(e.ean,e.b.variant))prices.set(e.ean,e.b.gross);
     if(e.b?.option)options.set(e.ean,e.b.option);
-    checks.set(e.ean,e.b?(row&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
+    checks.set(e.ean,e.b?(row&&e.b.units===row.qty&&e.b.variant===row.variant&&e.b.phrase===row.title&&e.b.sku===row.sku&&classify(row,row.brand)===e.b.category?(e.details?.ready&&!e.reviewReason?"ok":"deferred"):"changed"):e.error||"invalid");
    }
   }
-  return out({...s,schemas,rows:s.rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
+  return out({...s,schemas,page,pages:Math.ceil(s.rows.length/size),remaining:s.rows.length,
+    newCount:s.rows.filter(x=>x.match==="new").length,backorders:s.rows.filter(x=>x.qty===0).length,
+    attachCount:s.rows.filter(x=>x.match==="attach").length,rows:rows.map(x=>({...x,supported:supported(x),emag:classify(x,x.brand),option:options.get(x.ean),check:checks.get(x.ean),emagGross:prices.get(x.ean),details:info.get(x.ean)}))});
  }
  if(action==="auto"){
   const prev=await read<Batch>("listing-queue");
@@ -48,11 +53,14 @@ export async function POST(req:Request){
   if(cooling(prev))return waitMessage();
   const s=await discover();
   if(!("lookup" in s)||s.lookup!=="verified")return out({error:"Няма потвърдена сверка с eMAG."},409);
-  const selected=s.rows.filter(x=>x.match==="new"&&supported(x));
+  if(!Array.isArray(codes)||!codes.length||codes.length>size||new Set(codes).size!==codes.length||s.finished!==finish)
+    return out({error:"Опреснете каталога и изберете проверена партида."},409);
+  const selected=s.rows.slice(page*size,(page+1)*size).filter(x=>x.match==="new"&&supported(x)&&codes.includes(x.ean));
+  if(selected.length!==codes.length)return out({error:"Променени кандидати. Опреснете каталога."},409);
   if(!selected.length)return out({error:"Няма нови продукти в свързаните категории."},409);
   const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true);
-  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
-  if(!items.length)return out({error:"Няма продукти, преминали проверките."},409);
+  const items=x.items.filter(b=>selected.some(v=>v.ean===b.ean&&b.units===v.qty&&v.variant===b.variant&&v.title===b.phrase&&v.sku===b.sku&&classify(v,v.brand)===b.category));
+  if(items.length!==selected.length)return out({error:"Промяна при повторната проверка. Опреснете каталога."},409);
   const latest=await read<Batch>("listing-queue");
   if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
   const created=Date.now(),until=created+4*3600000;
@@ -90,6 +98,7 @@ export async function POST(req:Request){
  if(!["preview","queue"].includes(action)||!Array.isArray(codes)||codes.some(e=>typeof e!=="string"))return out({error:"EAN"},422);
  const x=await inspect(codes);
  if(action==="preview")return out({entries:x.entries});
+ if(x.items.some(b=>b.handlingDays===12))return out({error:"Използвайте проверените по EAN чернови от каталога за поръчки при изчерпване."},409);
  if(!x.xml||x.items.length!==codes.length||JSON.stringify(approved)!==JSON.stringify(x.items))return out({error:"Промяна в Shopify. Проверете отново."},409);
  if(x.current?.until)return out({error:"Предишната партида не е приключена."},409);
  if(cooling(x.current))return waitMessage();
