@@ -2,7 +2,7 @@
 import {useState} from "react";
 import {categoryLabels} from "@/lib/emag/Categories";
 
-type Row={ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
+type Row={pnk?:string;marketTitle?:string;permission?:string;ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
 type Checked={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string};
 type Directory={rows:Row[];key:string;finish:number;parts:Record<string,Checked[]>};
 type PickBatch={key:string;finish:number;page:number;codes:string[]};
@@ -37,7 +37,7 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  });
  const by:Record<string,number>={};
  for(const x of all)by[x.state]=(by[x.state]||0)+1;
- const visible=all.filter(x=>(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
+ const visible=all.filter(x=>(!local||x.qty>0)&&(!group||x.state===group)&&(!cat||x.category===cat)&&(!q||[x.ean,x.sku,x.title,x.leaf,x.brand,x.v?.label,x.pnk,x.marketTitle].join(" ").toLowerCase().includes(q.trim().toLowerCase())));
  const buckets=new Map<string,typeof all>();
  for(const x of visible){const label=x.leaf||"—";if(!buckets.has(label))buckets.set(label,[]);buckets.get(label)!.push(x)}
  const ready=visible.filter(x=>x.state==="ok").slice(0,200);
@@ -56,10 +56,10 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  <p>Избрани {visible.length} · Готови в избора {visible.filter(x=>x.state==="ok").length}</p>
  <div style={{overflow:"auto",maxHeight:460}}>
  {mode==="groups"?<table><thead><tr><th>Група Shopify</th><th>Брой</th><th>Примерни имена</th></tr></thead><tbody>{Array.from(buckets).sort((a,b)=>b[1].length-a[1].length).map(([k,r])=><tr key={k}><td>{k}</td><td>{r.length}</td><td>{Array.from(new Set(r.map(x=>x.title))).slice(0,3).join(" | ")}</td></tr>)}</tbody></table>:
- <table><thead><tr>{["EAN","SKU","Вариант Shopify","Заглавие","Марка","Група Shopify","BG","Категория","Статус","Бройки XML","EUR с ДДС","Опция"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{visible.slice(0,500).map(x=><tr key={x.ean}>{[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,names[x.state]||x.state,x.v?.units,x.v?.gross?(x.v.gross/100).toFixed(2):"",x.v?.label].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table>}
+ <table><thead><tr>{["EAN","SKU","Вариант Shopify","Заглавие","Марка","Група Shopify","BG","Категория","Статус","Бройки XML","EUR с ДДС","Опция","PNK","Карта в eMAG","Прикачване"].map(t=><th key={t}>{t}</th>)}</tr></thead><tbody>{visible.slice(0,500).map(x=><tr key={x.ean}>{[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,names[x.state]||x.state,x.v?.units,x.v?.gross?(x.v.gross/100).toFixed(2):"",x.v?.label,x.pnk,x.marketTitle,x.match==="hold"?(x.permission==="ambiguous"?"Няколко карти":x.permission==="no"?"Не е разрешено":"Изисква проверка"):""].map((v,i)=><td key={i}>{v}</td>)}</tr>)}</tbody></table>}
  </div>
  {mode==="rows"&&visible.length>500&&<p>Показани са първите 500. Изберете филтър или използвайте търсенето.</p>}
- <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label]))}/></details>
+ <details><summary>Данни за сверка на избраните продукти</summary><textarea readOnly aria-label="Списък за сверка" value={JSON.stringify(visible.map(x=>[x.ean,x.sku,x.variant,x.title,x.brand,x.leaf,x.qty,x.category,x.state,x.v?.units,x.v?.gross,x.v?.label,x.pnk,x.marketTitle,x.permission]))}/></details>
  {group==="ok"&&cat&&ready.length>0&&<button className="btn" disabled={locked||busy} onClick={()=>{if(window.confirm("Проверих първите "+ready.length+" готови продукта в избраната категория. Да подготвя XML за 4 часа?"))start({key:dir.key,page:0,finish:dir.finish,codes:ready.map(x=>x.ean)})}}>Подготви XML от проверените в категорията ({ready.length})</button>}</>}
  </details>
 }
