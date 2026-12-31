@@ -78,9 +78,25 @@ export const brandMovies = [
     "media": "https://cdn.shopify.com/videos/c/vp/b4b7590674da4f2b96b46f86218eece4/b4b7590674da4f2b96b46f86218eece4.HD-720p-4.5Mbps-86856968.mp4",
     "sku": "213036",
     "variant": "52650386686219"
+  },
+  {
+    "brand": "Atmosphera",
+    "title": "Детски стол Basile · бяло букле",
+    "url": "https://homesector.bg/products/%D0%B4%D0%B5%D1%82%D1%81%D0%BA%D0%B8-%D1%81%D1%82%D0%BE%D0%BB-atmosphera-basile-%D0%B1%D1%83%D0%BA%D0%BB%D0%B5",
+    "media": "https://cdn.shopify.com/videos/c/vp/6a0f8793abf748828c52b84e04cee332/6a0f8793abf748828c52b84e04cee332.HD-720p-4.5Mbps-62450405.mp4",
+    "sku": "174323A",
+    "variant": "53093865881867"
   }
 ];
 export const jjaClips = [
+  {
+    "brand": "5five",
+    "title": "Sicela · обзавеждане на баня",
+    "url": "https://www.5five.com/fr/p/colonne-2-portes-bambou-215.html",
+    "source": "https://www.dailymotion.com/video/xatf7hi",
+    "sku": "160814",
+    "variant": "52152253874443"
+  },
   {
     "brand": "Atmosphera",
     "title": "Фотьойл Muzi · зелено кадифе",
