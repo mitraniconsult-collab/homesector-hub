@@ -233,6 +233,24 @@ const rules:[string,string[],RegExp][]=[
  ["1177",["Jigsaw Puzzles"],/пъзел/iu],
  ["2503",["Carry-On Suitcases"],/куфар/iu],
 ];
+// Additional pairs checked against the Shopify taxonomy and Bulgarian product titles.
+// Apply only if no existing rule matched. Keep ambiguous or accessory items for review.
+const extraRules:[string,string[],RegExp][]=[
+ ["1538",["Dining Tables"],/^Разтегателна трапезна маса atmosphera\b/iu],
+ ["1544",["Outdoor Chairs","Outdoor Dining Chairs"],/^(?:Градински (?:наредими|трапезен)|Сгъваем) стол (?:Hesperide|atmosphera)\b/iu],
+ ["1545",["Dining Tables","Side Tables"],/^(?:Балконска сгъваема|Градинска(?: (?:сгъваема|правоъгълна|странична|квадратна|кръгла|фиксирана|повдигаща се)){0,2}) мас(?:а|ичка) Hesperide\b/iu],
+ ["1569",["Candles"],/^(?:(?:Коледни |Комплект (?:ароматни )?)?чаени свещи(?: без аромат)?|Комплект (?:7 свещи|свещ в буркан)) (?:atmosphera|Feeric)\b/iu],
+ ["1572",["Reed Diffusers"],/^(?:Арома|Ароматен|Ароматизатор) дифузер atmosphera\b/iu],
+ ["1589",["Curtains"],/^(?!.*(?:душ|баня|пръстени|кукички|корниз|връзки|щипки))(?=.*atmosphera)(?:Комплект тюлени пердета|[^,]{0,50}завес[аи])(?: |,|$)/iu],
+ ["1591",["Bath Towels"],/^(?:Хавлия за баня|Хавлиена кърпа)(?: |,|$)/iu],
+ ["1593",["Bath Mats & Rugs"],/^(?:(?:Бамбукова|Диатомитна|Памучна) постелка|(?:Мини )?килимче) за баня /iu],
+ ["1611",["Serving Bowls"],/^(?:Салатиера|Стъклена купичка за предястия) /iu],
+ ["1618",["Dinnerware"],/^(?:(?:Десертна|Дълбока|Основна) чиния|Чиния (?:за сервиране|от акация)) /iu],
+ ["1620",["Serving Trays"],/^(?:(?:Въртяща се|Кръгъл|Правоъгълен) поднос|Табла за сервиране) /iu],
+ ["1622",["Drinkware","Tumblers"],/^(?!.*(?:поставка|подложк|закачалк))(?=.*стъкл)(?=.*чаш[аи] )(?=.*Secret de Gourmet)/iu],
+ ["1684",["Food Storage Containers"],/^(?:(?:Стъклена|Правоъгълна) )?кутия за (?:съхранение на )?храна /iu],
+ ["3596",["Food Storage Containers"],/^(?:(?:Висок|Херметичен|Керамичен) )?буркан (?:с |за |със |5five\b)/iu]
+];
 export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
@@ -249,6 +267,7 @@ export function classify(v:{title:string;category?:string;ean?:string;sku?:strin
  if(pillow&&(!leaf||leaf==="Throw Pillows"))return "1566";
  if(!leaf)return "";
  const result=rules.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t));
+ if(!result.length)result.push(...extraRules.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t)));
  if(result.length!==1)return "";
  const id=result[0][0];
  if(id==="1569"&&/LED|електри|батери|поставка|свещник/i.test(t))return "";
