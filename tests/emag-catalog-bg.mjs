@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {registerHooks} from "node:module";
 registerHooks({resolve(specifier,context,next) {
-  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Verified13","./Verified14","./Verified11","./Verified12","./Verified10","./Verified9","./Verified8","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
+  return next(["./Verified4","./Verified5","./Verified6","./Verified7","./Verified16","./Verified15","./Verified13","./Verified14","./Verified11","./Verified12","./Verified10","./Verified9","./Verified8","./Categories","./FurnitureBG","./TypesBG","./DetailBG"].includes(specifier) ? specifier+".ts" : specifier,context);
 }});
 const {attributes}=await import("../patches/web/lib/emag/Characteristics.ts");
 const caps=(v)=>attributes("1658",{title:"Сушилник за дрехи 5five, 24 щипки"},"Капацитет на сушене: "+v,{"1658":{allowed:true,fields:[{name:"Капацитет на сушене",id:8051,values:[v]}]}}).ready;
@@ -154,3 +154,13 @@ assert.equal(shelf13("212827","меламиново ПДЧ E1").fields[0].value,
 assert.equal(shelf13("212827","меламиново ПДЧ E1").manufacturer,undefined);
 assert.equal(shelf13("212827","MDF").fields[0].value,"MDF");
 assert.equal(shelf13("212827X","меламиново ПДЧ E1").fields[0].value,"");
+const console15=(sku,value)=>attributes("1540",{ean:"3560231202583",sku,title:"Конзола",options:[{name:"Материал",value}]},"",{"1540":{allowed:true,fields:[{id:6372,name:"Материал:",values:["Дърво","MDF"]}]}}).fields[0].value;
+assert.equal(console15("213110","MDF E1 с лакирано покритие висок гланц"),"MDF");
+assert.equal(console15("213110A","MDF E1 с лакирано покритие висок гланц"),"");
+assert.equal(console15("213110","Дърво"),"Дърво");
+const mirror16=(ean,sku)=>attributes("3493",{ean,sku,title:"Огледало"},"",{"3493":{allowed:true,fields:[
+ {id:6160,name:"Тип:",values:["С рамка","Без рамка"]},
+ {id:8163,name:"Материал:",values:["Стъкло"]}
+]}});
+assert.deepEqual(mirror16("3560231192587","220229").fields.map(f=>f.value),["С рамка","Стъкло"]);
+assert.equal(mirror16("3560231192587","220230").ready,false);
