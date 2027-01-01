@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {get,put} from "@vercel/blob";
+import {get,head,put,BlobPreconditionFailedError,BlobAccessError,BlobServiceRateLimited,BlobServiceNotAvailable,BlobFileTooLargeError,BlobError} from "@vercel/blob";
 import type {Batch} from "./Batch";
 
 type Attempt={time:number;ids:string[]};
@@ -45,6 +45,8 @@ const stages={
  archiveMismatch:"съдържанието след запис не съвпада",
  attemptVerify:"повторно четене на последния опит",
  attemptChanged:"последният опит се е променил",
+ queueHead:"проверка на версията в Blob API",
+ queueVersion:"несъвпадение между прочетената версия и Blob API",
  queueWrite:"условен запис на партидата"
 } as const;
 type Stage=keyof typeof stages;
@@ -56,7 +58,12 @@ export class HoldError extends Error{
 async function step<T>(stage:Stage,run:()=>Promise<T>){
  try{return await run()}catch(error){
   if(error instanceof HoldError)throw error;
-  const reason=error instanceof Error&&error.name==="BlobPreconditionFailedError"?"Версията е променена. ":"";
+  const reason=error instanceof BlobPreconditionFailedError?"Условието за версия не е изпълнено (412). ":
+   error instanceof BlobAccessError?"Отказан достъп. ":
+   error instanceof BlobServiceRateLimited?"Временно ограничение на броя заявки. ":
+   error instanceof BlobServiceNotAvailable?"Услугата не е достъпна. ":
+   error instanceof BlobFileTooLargeError?"Надвишен размер. ":
+   error instanceof BlobError?"Отказ от Blob API. ":"";
   throw new HoldError(stage,reason);
  }
 }
@@ -84,7 +91,14 @@ export async function hold219(created:unknown,confirmation:unknown){
  const saved=await snapshot<unknown>(archive,"archiveVerify");
  if(JSON.stringify(saved.value)!==payload)throw new HoldError("archiveMismatch");
  if((await snapshot<Attempt>(attempt,"attemptVerify")).etag!==a.etag)throw new HoldError("attemptChanged");
+ // get() exposes an HTTP entity tag. Use the storage API's own ETag for
+ // ifMatch only when both identify the same strong version. Never retry a CAS.
+ const meta=await step("queueHead",()=>head(queue));
+ const strong=(tag:string)=>/^[!#-~]+$/.test(tag)?tag:/^"([!#-~]+)"$/.exec(tag)?.[1];
+ const version=strong(q.etag);
+ if(!version||meta.pathname!==queue||!meta.etag||strong(meta.etag)!==version)
+  throw new HoldError("queueVersion");
  const held={...q.value,items:[],until:0,hold219:{status:"unconfirmed",at:Date.now(),archive,attemptAt:a.value.time}};
- await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:q.etag}));
+ await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:meta.etag}));
  return ready;
 }
