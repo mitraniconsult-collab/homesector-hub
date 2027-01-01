@@ -1,3 +1,4 @@
+import {hold219,holdWindow} from "@/lib/emag/Hold219";
 import {createHash} from "node:crypto";
 import {read,save} from "@/lib/emag/LiveService";
 import {hasMarginFloor} from "@/lib/emag/ListingRules";
@@ -32,13 +33,20 @@ const cooling=(q:Batch|null)=>Date.now()<nextWindow(q);
 const waitMessage=()=>out({error:"Фийд №1752 е в четиричасовия интервал след предходния импорт."},409);
 export async function GET(){
  const q=await read<Batch>("listing-queue");
- return out({next:nextWindow(q),created:q?.created,ids:q?.items.map(b=>b.id),count:q?.items.length||0,until:q?.until||0,attempt:await read("listing-attempt")});
+ const attempt=await read<{time:number;ids:string[]}>("listing-attempt");
+ return out({holdAfter:holdWindow(q,attempt),next:nextWindow(q),created:q?.created,ids:q?.items.map(b=>b.id),count:q?.items.length||0,until:q?.until||0,attempt});
 }
 export async function POST(req:Request){
  try{
- const {action,codes,approved,finish,page=0,key}=await req.json();
+ const {action,codes,approved,finish,page=0,key,drafts=false}=await req.json();
  const size=200;
  if(!Number.isSafeInteger(page)||page<0||page>10000)return out({error:"Страница"},422);
+ if(action==="hold219"){
+  try{
+   const next=await hold219(finish,approved);
+   return out({count:0,until:0,next,held:219});
+  }catch{return out({error:"Отделянето не е потвърдено. Проверете срока, партидата и архива, после опреснете страницата."},409)}
+ }
  if(action==="draftReview"){
   const q=await read<Batch>("listing-queue");
   if(!q?.until||q.created!==finish)return out({error:"Няма съвпадаща партида."},409);
@@ -153,8 +161,12 @@ export async function POST(req:Request){
   if(saved&&(!x.xml||new TextEncoder().encode(x.xml).length>4000000))return out({error:"Липсва XML или размерът е над 4 MB. Намалете избора."},409);
   if(items.length>size&&(new Set(items.map(b=>b.category)).size!==1||items.some(b=>b.handlingDays!==10||b.units!==3)))
    return out({error:"За над 200 се допускат само потвърдени 3 бр. за 10 дни в една категория."},409);
+  if(drafts&&(!saved||items.length>size||items.some(b=>b.units!==0||b.handlingDays!==10)||selected.some(v=>v.qty!==0)))
+   return out({error:"Допустими са до 200 проверени чернови с 0 бр. и срок 10 дни."},409);
+  if(saved&&!drafts&&new Set(items.map(b=>b.category)).size>1)
+   return out({error:"Различни категории са разрешени само за проверени чернови с 0 бр. и срок 10 дни."},409);
   if(dry){
-   if(!x.xml||new Set(items.map(b=>b.category)).size!==1)return out({error:"Изберете само една категория за пробата."},409);
+   if(!x.xml)return out({error:"Липсва XML."},409);
    return out({count:items.length,bytes:new TextEncoder().encode(x.xml).length,zero:items.filter(b=>b.units===0).length,
     rows:items.map((b,i)=>[b.ean,b.sku,b.id,b.category,b.phrase,b.option,b.units,b.handlingDays,b.gross,
      x.entries[i].details?.fields?.map(f=>[f.id,f.name,f.value])])});
@@ -206,4 +218,3 @@ export async function POST(req:Request){
  return out({count:q.items.length,until});
  }catch{return out({error:"Проверете EAN, повторенията и достъпа до Shopify."},422)}
 }
-
