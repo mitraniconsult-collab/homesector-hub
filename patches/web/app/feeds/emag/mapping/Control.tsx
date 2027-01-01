@@ -36,7 +36,7 @@ function DraftReview({created}:{created:number}){
  {rows.length>0&&<button className="btn" onClick={()=>exportDetails(rows)}>Експорт за проверка</button>}
  {rows.map(x=><div key={x.ean}>№{x.id} · {x.title} · {x.ean} {x.error&&" · "+x.error}{["3560233794765","3560231336684"].includes(x.ean)&&<p>Преди публикуване потвърдете категорията за резервен филтър против миризми за кош.</p>}{x.ean==="3560232745560"&&<p>Преди публикуване сверете ширината на пейката (26 или 27 см).</p>}<Fields spec={x.details}/></div>)}</div>
 }
-type Selection={drafts?:boolean;key?:string;codes:string[];page:number;finish?:number};
+type Selection={positive?:boolean;receipt?:string;drafts?:boolean;key?:string;codes:string[];page:number;finish?:number};
 type CatalogData={page:number;holdCount?:number;categoryCounts?:Record<string,number>;summary?:{fresh:number;attach:number}[];pages?:number;checked?:number;toCheck?:number;remaining?:number;newCount?:number;attachCount?:number;backorders?:number;schemas?:import("@/lib/emag/Characteristics").Schemas;phase:string;scanned:number;finished?:number;lookup?:string;total?:number;excluded?:number;issues?:Record<string,number>;rows:{ean:string;title:string;emag?:string;option?:string;qty:number;units?:number;category:string;match?:string;pnk?:string;details?:Spec;check?:string;emagGross?:number;supported:boolean}[]};
 // Manual eMAG.bg EAN search, 2026-12-30. Informational only, never attach by title.
 const reviewLabels={access:"Необходим достъп",candidate:"Кандидат за оферта",review:"Свери варианта",conflict:"Конфликт на продукта"} as const;
@@ -1081,7 +1081,7 @@ function NewBatch(){
  toggle(true);show("");
  try{
  const codes=list.trim().split(/[\s,;]+/);
- const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,drafts:selection?.drafts,key:selection?.key,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
+ const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,positive:selection?.positive,receipt:selection?.receipt,drafts:selection?.drafts,key:selection?.key,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
  if(action==="hold219"&&q.held===219){
   mark(null);stamp("");setNext(q.next);change("");update([]);
