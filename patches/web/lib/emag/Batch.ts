@@ -96,7 +96,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross),...(migrate?draftTerms(v):{})}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
    if(positive||(original as QuotedApproval|undefined)?.positive){
     if(!quote||quote.baseCents!==rawPrices.get(ean)||b.gross!==Math.round(quote.baseCents*5/4)||
-       b.units!==3||b.handlingDays!==10||v.qty!==0||v.inventoryPolicy!=="CONTINUE"||
+       b.units!==3||b.handlingDays!==10||!Number.isSafeInteger(v.qty)||Number(v.qty)>0||v.inventoryPolicy!=="CONTINUE"||
        !Number.isSafeInteger(v.dispatchUntil)||Number(v.dispatchUntil)<=Date.now())throw Error("commercial");
     Object.assign(b,{positive:true});
    }
