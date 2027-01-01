@@ -31,26 +31,60 @@ const queue=root+"listing-queue.json";
 const attempt=root+"listing-attempt.json";
 const archive=root+"archive/1752/2027-01-01T142526-219.json";
 const opts={access:"private",addRandomSuffix:false,contentType:"application/json",cacheControlMaxAge:60} as const;
-async function snapshot<T>(path:string){
- const b=await get(path,{access:"private",useCache:false});
- if(b?.statusCode!==200||!b.blob.etag)throw Error("missing snapshot");
- return {value:await new Response(b.stream).json() as T,etag:b.blob.etag};
+const stages={
+ confirmation:"липсва потвърждение",
+ queueRead:"четене на партидата",
+ attemptRead:"четене на последния опит",
+ stale:"партидата е сменена",
+ identity:"номерът, съдържанието или резервациите на партидата не съвпадат",
+ early:"не са изминали 240 минути",
+ archiveRead:"проверка за съществуващ архив",
+ archiveWrite:"създаване на архив",
+ archiveConflict:"съществуващият архив не съвпада",
+ archiveVerify:"повторно четене на архива",
+ archiveMismatch:"съдържанието след запис не съвпада",
+ attemptVerify:"повторно четене на последния опит",
+ attemptChanged:"последният опит се е променил",
+ queueWrite:"условен запис на партидата"
+} as const;
+type Stage=keyof typeof stages;
+export class HoldError extends Error{
+ constructor(stage:Stage,reason=""){
+  super("Отделянето не е потвърдено при етап „"+stages[stage]+"“ ("+stage+"). "+reason+"Опреснете страницата и сверете партидата.");
+ }
+}
+async function step<T>(stage:Stage,run:()=>Promise<T>){
+ try{return await run()}catch(error){
+  if(error instanceof HoldError)throw error;
+  const reason=error instanceof Error&&error.name==="BlobPreconditionFailedError"?"Версията е променена. ":"";
+  throw new HoldError(stage,reason);
+ }
+}
+async function snapshot<T>(path:string,stage:Stage){
+ return step(stage,async()=>{
+  const b=await get(path,{access:"private",useCache:false});
+  if(b?.statusCode!==200)throw new HoldError(stage,"Записът не е достъпен. ");
+  if(!b.blob.etag)throw new HoldError(stage,"Липсва идентификатор на версията (ETag). ");
+  return {value:await new Response(b.stream).json() as T,etag:b.blob.etag};
+ });
 }
 
-// Keep the original payload, attempt, prior import time and every reservation.
-// An archive alone never marks a transition: queue CAS commits the hold.
+// Archive first. Only the conditional queue write completes the transition.
 export async function hold219(created:unknown,confirmation:unknown){
- if(confirmation!=="1752-HOLD-219-20270101")throw Error("confirmation");
- const [q,a]=await Promise.all([snapshot<Batch>(queue),snapshot<Attempt>(attempt)]);
+ if(confirmation!=="1752-HOLD-219-20270101")throw new HoldError("confirmation");
+ const [q,a]=await Promise.all([snapshot<Batch>(queue,"queueRead"),snapshot<Attempt>(attempt,"attemptRead")]);
  const ready=holdWindow(q.value,a.value);
- if(created!==q.value.created||!ready||Date.now()<ready)throw Error("unavailable");
+ if(created!==q.value.created)throw new HoldError("stale");
+ if(!ready)throw new HoldError("identity");
+ if(Date.now()<ready)throw new HoldError("early");
  const payload=JSON.stringify({feed:1752,status:"unconfirmed",queue:q.value,attempt:a.value});
- const old=await get(archive,{access:"private",useCache:false});
- if(!old)await put(archive,payload,{...opts,allowOverwrite:false});
- else if(old.statusCode!==200||await new Response(old.stream).text()!==payload)throw Error("archive mismatch");
- const saved=await snapshot<unknown>(archive);
- if(JSON.stringify(saved.value)!==payload||(await snapshot<Attempt>(attempt)).etag!==a.etag)throw Error("snapshot changed");
+ const old=await step("archiveRead",()=>get(archive,{access:"private",useCache:false}));
+ if(!old)await step("archiveWrite",()=>put(archive,payload,{...opts,allowOverwrite:false}));
+ else if(old.statusCode!==200||await step("archiveRead",()=>new Response(old.stream).text())!==payload)throw new HoldError("archiveConflict");
+ const saved=await snapshot<unknown>(archive,"archiveVerify");
+ if(JSON.stringify(saved.value)!==payload)throw new HoldError("archiveMismatch");
+ if((await snapshot<Attempt>(attempt,"attemptVerify")).etag!==a.etag)throw new HoldError("attemptChanged");
  const held={...q.value,items:[],until:0,hold219:{status:"unconfirmed",at:Date.now(),archive,attemptAt:a.value.time}};
- await put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:q.etag});
+ await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:q.etag}));
  return ready;
 }

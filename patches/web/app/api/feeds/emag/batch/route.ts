@@ -1,4 +1,4 @@
-import {hold219,holdWindow} from "@/lib/emag/Hold219";
+import {hold219,holdWindow,HoldError} from "@/lib/emag/Hold219";
 import {createHash,randomUUID} from "node:crypto";
 import {read,save} from "@/lib/emag/LiveService";
 import {hasMarginFloor} from "@/lib/emag/ListingRules";
@@ -47,7 +47,7 @@ export async function POST(req:Request){
   try{
    const next=await hold219(finish,approved);
    return out({count:0,until:0,next,held:219});
-  }catch{return out({error:"Отделянето не е потвърдено. Проверете срока, партидата и архива, после опреснете страницата."},409)}
+  }catch(error){return out({error:error instanceof HoldError?error.message:"Отделянето не е потвърдено. Проверете срока, партидата и архива, после опреснете страницата."},409)}
  }
  if(action==="draftReview"){
   const q=await read<Batch>("listing-queue");
