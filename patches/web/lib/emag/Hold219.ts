@@ -27,14 +27,15 @@ export function holdWindow(q:Batch|null,a:Attempt|null){
 }
 
 
-// A later XML fetch is not evidence that eMAG accepted the ten products.
+// Only the confirmed URL validation may follow the original XML request.
 const partialStart=Date.parse("2027-01-01T21:59:41+02:00");
 const partialFetch=Date.parse("2027-01-01T22:03:17+02:00");
+const validationFetch=Date.parse("2027-01-01T23:27:59+02:00");
 const partialReport={
  status:"partial",importId:865263,report:"upload/items_file_01-01-2027-23-19-10.xlsx",
  draftIds:["813969931","813937163","813904395"],
  rejectedIds:["804361483","828002059","839389451","826838283","817082891","817017355","817050123"],
- rejectionCode:"100118",generatedAt:partialFetch
+ rejectionCode:"100118",importStartedAt:Date.parse("2027-01-01T22:03:12+02:00"),generatedAt:partialFetch
 } as const;
 const partialIds=new Set<string>([...partialReport.draftIds,...partialReport.rejectedIds]);
 export function protected865263(q:Batch|null){
@@ -42,7 +43,7 @@ export function protected865263(q:Batch|null){
 }
 export function partialWindow(q:Batch|null,a:Attempt|null){
  if(!q||!a||!sameSecond(q.created,partialStart)||q.until!==q.created+interval||
-    !sameSecond(a.time,partialFetch)||!Array.isArray(a.ids)||a.ids.length!==10||
+    (!sameSecond(a.time,partialFetch)&&!sameSecond(a.time,validationFetch))||!Array.isArray(a.ids)||a.ids.length!==10||
     !Array.isArray(q.items)||q.items.length!==10||!Array.isArray(q.reserved)||
     (q.lastImport!==undefined&&q.lastImport!==null&&!Number.isSafeInteger(q.lastImport)))return null;
  if(q.items.some((x,i)=>x.id!==a.ids[i]||!partialIds.has(x.id)||!x.ean||!x.sku||
@@ -138,7 +139,9 @@ async function archiveHold(created:unknown,partial:boolean){
  if(created!==q.value.created)throw new HoldError("stale");
  if(!ready)throw new HoldError("identity");
  if(Date.now()<ready)throw new HoldError("early");
- const payload=JSON.stringify({feed:1752,...(partial?partialReport:{status:"unconfirmed"}),queue:q.value,attempt:a.value});
+ const report=partial&&sameSecond(a.value.time,validationFetch)
+  ?{...partialReport,urlValidatedAt:a.value.time}:partialReport;
+ const payload=JSON.stringify({feed:1752,...(partial?report:{status:"unconfirmed"}),queue:q.value,attempt:a.value});
  const old=await step("archiveRead",()=>get(destination,{access:"private",useCache:false}));
  if(!old)await step("archiveWrite",()=>put(destination,payload,{...opts,allowOverwrite:false}));
  else if(old.statusCode!==200||await step("archiveRead",()=>new Response(old.stream).text())!==payload)throw new HoldError("archiveConflict");
@@ -156,7 +159,7 @@ async function archiveHold(created:unknown,partial:boolean){
   if(latest.etag!==a.etag||latest.raw!==a.raw)throw new HoldError("attemptChanged");
  }
  const held=partial
-  ?{...q.value,items:[],until:0,partial865263:{...partialReport,at:Date.now(),archive:destination,attemptAt:a.value.time}}
+  ?{...q.value,items:[],until:0,partial865263:{...report,at:Date.now(),archive:destination,attemptAt:a.value.time}}
   :{...q.value,items:[],until:0,hold219:{status:"unconfirmed",at:Date.now(),archive,attemptAt:a.value.time}};
  await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:meta.etag}));
  return ready;
