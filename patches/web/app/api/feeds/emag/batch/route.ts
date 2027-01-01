@@ -1,3 +1,4 @@
+import {plan1752} from "@/lib/emag/Plan1752";
 import {hold219,holdWindow,HoldError,hold865263,protected865263,partialWindow} from "@/lib/emag/Hold219";
 import {createHash,randomUUID} from "node:crypto";
 import {read,save} from "@/lib/emag/LiveService";
@@ -69,7 +70,7 @@ export async function POST(req:Request){
   const rows=s.rows.map(v=>({ean:v.ean,sku:v.sku,variant:v.variant,title:v.title,brand:v.brand,leaf:v.category.split(" > ").pop(),qty:v.qty,match:v.match,category:classify(v,v.brand),
    pnk:v.pnk,marketTitle:"marketTitle" in v?v.marketTitle:undefined,permission:"permission" in v?v.permission:undefined}));
   const display=Object.fromEntries(Object.entries(parts as Stage["parts"]).map(([k,arr])=>[k,arr.map(({ean,check,label,missing,units,gross,attributes})=>({ean,check,label,missing,units,gross,attributes}))]));
-  return out({key,finish:s.finished,parts:display,rows});
+  return out({key,finish:s.finished,parts:display,rows,plan:plan1752(rows,s.finished)});
  }
  if(action==="catalog"||action==="stage"){
   const s=await discover();
