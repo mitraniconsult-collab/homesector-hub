@@ -1,4 +1,4 @@
-import {hold219,holdWindow,HoldError} from "@/lib/emag/Hold219";
+import {hold219,holdWindow,HoldError,hold865263,protected865263,partialWindow} from "@/lib/emag/Hold219";
 import {createHash,randomUUID} from "node:crypto";
 import {read,save} from "@/lib/emag/LiveService";
 import {hasMarginFloor} from "@/lib/emag/ListingRules";
@@ -34,7 +34,7 @@ const waitMessage=()=>out({error:"Фийд №1752 е в четиричасов�
 export async function GET(){
  const q=await read<Batch>("listing-queue");
  const attempt=await read<{time:number;ids:string[]}>("listing-attempt");
- return out({holdAfter:holdWindow(q,attempt),next:nextWindow(q),created:q?.created,ids:q?.items.map(b=>b.id),count:q?.items.length||0,until:q?.until||0,attempt});
+ return out({partial865263:protected865263(q),partialAfter:partialWindow(q,attempt),holdAfter:holdWindow(q,attempt),next:nextWindow(q),created:q?.created,ids:q?.items.map(b=>b.id),count:q?.items.length||0,until:q?.until||0,attempt});
 }
 export async function POST(req:Request){
  try{
@@ -43,6 +43,12 @@ export async function POST(req:Request){
  if(typeof positive!=="boolean"||positive&&(drafts||!["preflight","staged"].includes(action)||!Array.isArray(codes)||!codes.length||codes.length>size))
   return out({error:"До 200 потвърдени продукта без смесване с чернови."},422);
  if(!Number.isSafeInteger(page)||page<0||page>10000)return out({error:"Страница"},422);
+ if(action==="partial865263"){
+  try{
+   const next=await hold865263(finish,approved);
+   return out({count:0,until:0,next,partialArchived:865263});
+  }catch(error){return out({error:error instanceof HoldError?error.message:"Неуспешно архивиране на №865263. Опреснете и проверете партидата."},409)}
+ }
  if(action==="hold219"){
   try{
    const next=await hold219(finish,approved);
@@ -208,6 +214,7 @@ export async function POST(req:Request){
  if(action==="retryRejected"){
   const prev=await read<Batch>("listing-queue");
   const file=await read<{time:number;ids:string[]}>("listing-attempt");
+  if(protected865263(prev))return out({error:"№865263 е частично приета. Не повтаряйте партидата."},409);
   const conflict=(reason:string)=>out({error:"Спряно повторение · "+reason},409);
   if(!prev?.until||prev.created!==finish||Date.now()<prev.until||!prev.items.length||
      !file||!Number.isSafeInteger(file.time)||file.time<prev.created||file.time>=prev.until||
@@ -230,6 +237,7 @@ export async function POST(req:Request){
  }
  if(action==="finish"){
   const prev=await read<Batch>("listing-queue"),file=await read<{time:number;ids:string[]}>("listing-attempt");
+  if(protected865263(prev))return out({error:"№865263 трябва да се архивира като частична."},409);
   if(!prev?.until||!file||prev.created!==finish||file.time<prev.created||file.ids.join()!==prev.items.map(b=>b.id).join())return out({error:"Няма потвърдено изтегляне на тази партида."},409);
   const done={...prev,until:0,lastImport:file.time};await save("listing-queue",done);return out({count:0,until:0,next:nextWindow(done)});
  }

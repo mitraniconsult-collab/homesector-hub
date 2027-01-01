@@ -1073,7 +1073,7 @@ function NewBatch(){
  const [list,change]=useState(""),[entries,update]=useState<Entry[]>([]),[busy,toggle]=useState(false),[confirmed,check]=useState(false),[note,show]=useState("");
  const [next,setNext]=useState(0);
  const [attempt,stamp]=useState("");
- const [active,mark]=useState<{created:number;until:number;ids:string[];holdAfter?:number|null}|null>(null);
+ const [active,mark]=useState<{created:number;until:number;ids:string[];holdAfter?:number|null;partial865263?:boolean;partialAfter?:number|null}|null>(null);
  const url="/api/feeds/emag/batch";
  const status=(q:{count:number;until:number})=>q.until>Date.now()?q.count+" продукта · XML до "+new Date(q.until).toLocaleString("bg-BG",{timeZone:"Europe/Sofia"}):q.until?"XML е изтекъл. Проверете в eMAG дали е приет, преди да приключите партидата.":"Няма активна партида.";
  useEffect(()=>{fetch(url,{cache:"no-store"}).then(x=>x.json()).then(x=>{show(status(x));setNext(x.next||0);if(x.until>0){mark(x);stamp(x.attempt?.time>=x.created&&x.attempt.ids?.join()===x.ids.join()?"Последно генериране на XML за тази партида · "+when(x.attempt.time):"Още няма генериран XML за тази партида.")}}).catch(()=>show("Проверете връзката."))},[]);
@@ -1083,6 +1083,11 @@ function NewBatch(){
  const codes=list.trim().split(/[\s,;]+/);
  const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,positive:selection?.positive,receipt:selection?.receipt,drafts:selection?.drafts,key:selection?.key,codes:selection?.codes??codes,page:selection?.page,finish:selection?.finish??active?.created,approved:prices??entries.map(x=>x.b)})});
  const q=await r.json();if(!r.ok)throw Error(q.error||"Грешка");
+ if(action==="partial865263"&&q.partialArchived===865263){
+  mark(null);stamp("");setNext(q.next);change("");update([]);
+  show("№865263 е архивирана като частична. 3 чернови и 7 отказани реда. Всички резервации са запазени.");
+  return;
+ }
  if(action==="hold219"&&q.held===219){
   mark(null);stamp("");setNext(q.next);change("");update([]);
   show("219 реда са архивирани за проверка. Няма отбелязан успешен импорт. Всички резервации са запазени.");
@@ -1106,16 +1111,26 @@ function NewBatch(){
  {active&&<DraftReview key={active.created} created={active.created}/>}
  <Staging locked={!!active||busy} start={selection=>void submit("staged",undefined,selection)}/>
  <Catalog disabled={!!active||busy} key={active?.created||0} start={selection=>void submit("auto",undefined,selection)}/>
+ {active?.partial865263&&<div>
+ <p>№865263 · Частичен импорт. 3 чернови и 7 отказани реда с грешка 100118. Всички 10 продукта остават резервирани.</p>
+ <p>Генериран XML на 01.01.2027 г. в 22:03:17 ч. · Отчет items_file_01-01-2027-23-19-10.xlsx</p>
+ {active.partialAfter==null?<p>Данните или последното изтегляне са променени. Проверете историята в eMAG.</p>:<>
+ <p>Архивиране след {when(active.partialAfter)}. Опреснете страницата след този час.</p>
+ <button type="button" className="btn" disabled={busy||Date.now()<active.partialAfter} onClick={()=>{
+  if(window.confirm("Проверих частичния импорт №865263 и спрях повторението му. Да архивирам 3 чернови и 7 отказани реда без повторно подаване и със запазени резервации?"))void submit("partial865263","1752-PARTIAL-865263-3-7")
+ }}>Архивирай №865263 като частична (3/7)</button>
+ </>}
+ </div>}
  {active?.holdAfter!=null&&<div>
  <p>219 свещи от 01.01.2027 г. могат да се отделят за проверка след {when(active.holdAfter)}. Опреснете страницата след този час.</p>
  <button type="button" className="btn" disabled={busy||Date.now()<active.holdAfter} onClick={()=>{
   if(window.confirm("Проверих историята на №1752 за 01.01.2027 г., 14:25 ч. Няма потвърден успешен импорт и повторението е спряно. Да архивирам 219-те свещи за проверка, като запазя резервациите им и освободя фийда за друга партида? Това няма да ги отбележи като приети или да ги подаде отново."))void submit("hold219","1752-HOLD-219-20270101")
  }}>Отдели 219 свещи за проверка</button>
  </div>}
- {active&&active.until<=Date.now()&&<button className="btn" disabled={busy} onClick={()=>{
+ {active&&!active.partial865263&&active.until<=Date.now()&&<button className="btn" disabled={busy} onClick={()=>{
   if(window.confirm("Проверих отчета на eMAG за тази партида. Всички продукти са отхвърлени и няма приети редове. Да проверя отново същите продукти и да отворя XML за 4 часа? След това сверете категориите преди нов импорт."))void submit("retryRejected")
  }}>Повтори изцяло отказана партида</button>}
- {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
+ {active&&<div>№ {active.ids?.join(", ")} <button className="btn" disabled={busy||active.partial865263} onClick={()=>{if(window.confirm("Проверих успешния импорт в eMAG и спрях повторението на графика. Да приключа партидата?"))void submit("finish")}}>Приключи внесена партида</button></div>}
  <textarea aria-label="EAN за нови продукти" value={list} disabled={busy} onChange={e=>{change(e.target.value);update([]);check(false)}}/>
  <button className="btn" disabled={!list.trim()||busy} onClick={()=>submit("preview")}>Преглед на партидата</button>
  <p role="status">{note}</p>
