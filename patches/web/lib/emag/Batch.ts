@@ -13,7 +13,7 @@ async function scopedOffers(){
  return scope?.snapshot||[];
 }
 type CatalogQuote={baseCents:number;until:number};
-type QuotedApproval=Approval&{catalogQuote?:CatalogQuote};
+type QuotedApproval=Approval&{positive?:boolean;catalogQuote?:CatalogQuote};
 // Quote only sellable, verified new cards. Never infer absence of sellers from a blank rank.
 // Keep the original Shopify amount pinned through the XML fetch. Never compound the markup.
 export function newOfferPrice(v:Item,verifiedNewUntil:number|undefined,prior?:QuotedApproval){
@@ -27,13 +27,14 @@ export function newOfferPrice(v:Item,verifiedNewUntil:number|undefined,prior?:Qu
  v.gross=(Math.round(baseCents*5/4)/100).toFixed(2);
  return {baseCents,until};
 }
-export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false,newCards?:Map<string,number>){
+export async function inspect(codes:string[],pending?:Approval[],reportOnly=false,refreshPrice=false,draftOnly=false,newCards?:Map<string,number>,positive=false){
  if(!codes.length||codes.some(e=>!valid(e))||new Set(codes).size!==codes.length)throw Error("EAN");
  const registry=await read<{uploadedAt:string;offers:Offer[]}>("offer-registry");
  const base=process.env.HUB_WORKER_URL?.replace(/\/$/,""),token=process.env.HUB_WORKER_TOKEN;
  if(!registry?.offers.length||!base||!token)throw Error("configuration");
  const schemas=pending&&!reportOnly?{}:await requirements(base,token);
  const legacy=!!pending?.some(b=>!b.version);
+ const rawPrices=new Map<string,number>();
  const data:{rows:Item[]}={rows:[]};
  for(let i=0;i<codes.length;i+=40){
  const group=codes.slice(i,i+40);
@@ -41,6 +42,7 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
  if(!r.ok)throw Error("worker");
  const part=await r.json() as {rows:Item[];since:number;count:number};
  if(!part.since||Math.abs(Date.now()-1000*part.since)>60000||part.count!==group.length)throw Error("read");
+ for(const row of part.rows)rawPrices.set(row.ean,cents(row.gross));
  data.rows.push(...part.rows.map(v=>draftOnly||pending?.some(b=>b.version===2&&b.ean===v.ean)?feedVariant(v):v));
  }
  await dispatch(data.rows);
@@ -92,6 +94,12 @@ export async function inspect(codes:string[],pending?:Approval[],reportOnly=fals
    const quote=newOfferPrice(v,newCards?.get(v.ean),original);
    const migrate=refreshPrice&&pending?.length===1&&original?.id==="813117963"&&original.ean==="3560231005085"&&original.variant==="52383113117963"&&original.handlingDays===12&&original.units===0&&v.qty!==null&&v.qty<=0;
    const b:Approval=(original&&refreshPrice?{...original,gross:cents(v.gross),...(migrate?draftTerms(v):{})}:original)??{version:2,option,id:listingId(v.variant),variant:v.variant,category,sku:v.sku,ean,brand:v.vendor,phrase:v.title,gross:cents(v.gross),...draftTerms(v)};
+   if(positive||(original as QuotedApproval|undefined)?.positive){
+    if(!quote||quote.baseCents!==rawPrices.get(ean)||b.gross!==Math.round(quote.baseCents*5/4)||
+       b.units!==3||b.handlingDays!==10||v.qty!==0||v.inventoryPolicy!=="CONTINUE"||
+       !Number.isSafeInteger(v.dispatchUntil)||Number(v.dispatchUntil)<=Date.now())throw Error("commercial");
+    Object.assign(b,{positive:true});
+   }
    if(quote)Object.assign(b,{catalogQuote:quote});
    if(reviewReason&&!original)Object.assign(b,{reviewReason});
    if(b.category!==category||b.phrase!==v.title)throw Error("product");
