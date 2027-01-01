@@ -1,4 +1,5 @@
 "use client";
+import ReviewSeven from "./ReviewSeven";
 import Staging from "./Staging";
 import {useEffect,useState} from "react";
 import {categoryLabels} from "@/lib/emag/Categories";
@@ -1109,6 +1110,7 @@ function NewBatch(){
  {active&&attempt&&<p>{attempt}</p>}<FeedReport/>
  <p>Масовият импорт №1752 включва и чернови с непълни характеристики, размери за сверка или изрично обозначен асортимент. След импорта попълнете липсващите полета и проверете GPSR преди публикуване.</p>
  {active&&<DraftReview key={active.created} created={active.created}/>}
+ {!active&&<ReviewSeven/>}
  <Staging locked={!!active||busy} start={selection=>void submit("staged",undefined,selection)}/>
  <Catalog disabled={!!active||busy} key={active?.created||0} start={selection=>void submit("auto",undefined,selection)}/>
  {active?.partial865263&&<div>

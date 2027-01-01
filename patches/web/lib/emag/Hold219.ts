@@ -164,3 +164,37 @@ async function archiveHold(created:unknown,partial:boolean){
  await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:meta.etag}));
  return ready;
 }
+
+type Archived865263=typeof partialReport&{queue:Batch;attempt:Attempt;feed:number;urlValidatedAt?:number};
+type Held865263=Batch&{partial865263?:typeof partialReport&{at:number;attemptAt:number;archive:string}};
+const partialArchive=root+"archive/1752/partial-865263.json";
+export async function lockedSeven(){
+ const initial=await queueMeta();
+ const [q,a,stored]=await Promise.all([snapshot<Held865263>(queue,"queueRead"),snapshot<Attempt>(attempt,"attemptRead"),snapshot<Archived865263>(partialArchive,"archiveRead")]);
+ const old=stored.value,marker=q.value.partial865263;
+ const boundary=partialWindow(old.queue,old.attempt);
+ const report=sameSecond(old.attempt.time,validationFetch)?{...partialReport,urlValidatedAt:old.attempt.time}:partialReport;
+ const expected={feed:1752,...report,queue:old.queue,attempt:old.attempt};
+ if(!boundary||!marker||!Number.isSafeInteger(marker.at)||marker.at<boundary||marker.at>Date.now()||
+    JSON.stringify(expected)!==stored.raw||JSON.stringify(old.attempt)!==a.raw)throw new HoldError("archiveConflict");
+ const expectedQueue={...old.queue,items:[],until:0,partial865263:{...report,at:marker.at,archive:partialArchive,attemptAt:old.attempt.time}};
+ if(JSON.stringify(expectedQueue)!==q.raw)throw new HoldError("queueContent");
+ const seven=partialReport.rejectedIds.map(id=>old.queue.items.find(x=>x.id===id)!);
+ if(seven.some(x=>x.units!==3||x.handlingDays!==10||x.version!==2||x.pnk))throw new HoldError("identity");
+ const key=createHash("sha256").update(JSON.stringify([q.raw,initial.etag,a.raw,stored.raw])).digest("hex");
+ async function commit(items:Batch["items"],expires:number,proof:string,reviewUntil:number){
+  const [fresh,latest,archiveCheck]=await Promise.all([snapshot<Batch>(queue,"queueRead"),snapshot<Attempt>(attempt,"attemptVerify"),snapshot<Archived865263>(partialArchive,"archiveVerify")]);
+  const meta=await queueMeta();
+  if(meta.etag!==initial.etag||meta.size!==initial.size||meta.uploadedAt.getTime()!==initial.uploadedAt.getTime()||
+    meta.size!==Buffer.byteLength(q.raw,"utf8")||fresh.raw!==q.raw||fresh.etag!==q.etag||latest.raw!==a.raw||latest.etag!==a.etag||
+    archiveCheck.raw!==stored.raw||archiveCheck.etag!==stored.etag)throw new HoldError("queueChanged");
+  if(items.length!==7||items.some((x,i)=>x.id!==seven[i].id||x.variant!==seven[i].variant||x.ean!==seven[i].ean||
+    x.sku!==seven[i].sku||x.units!==3||x.handlingDays!==10||x.pnk))throw new HoldError("identity");
+  const created=Date.now(),until=Math.min(expires,reviewUntil,created+interval);
+  if(!Number.isSafeInteger(reviewUntil)||created>=reviewUntil||!Number.isSafeInteger(until)||until<=created)throw new HoldError("stale");
+  const next={...q.value,created,until,items,retryOf865263:{proof,archive:partialArchive}};
+  await step("queueWrite",()=>put(queue,JSON.stringify(next),{...opts,allowOverwrite:true,ifMatch:meta.etag}));
+  return {created,until};
+ }
+ return {seven,key,archivedAt:marker.at,stamp:q.value.stamp,commit};
+}
