@@ -1,3 +1,4 @@
+import {reviewedLabels} from "./ReviewedLabels";
 import {verified16} from "./Verified16";
 import {verified15} from "./Verified15";
 import {verified13} from "./Verified13";
@@ -787,6 +788,17 @@ export function attributes(category:string,p:Product,description:string,schemas:
     }
    }
    if(!candidates.size)candidates.add(norm(sourceValue));
+  }
+  // Resolve only the reviewed evidence set. Any changed or additional fact fails closed.
+  const label=p.ean&&/^\d{13}$/u.test(p.ean)?reviewedLabels[p.ean]:undefined;
+  if(label&&schema?.allowed&&(!official||official===label[5])&&(!sourceValue||sourceValue===label[5])&&!/<details\b/iu.test(description)&&
+    label[0]===p.sku&&label[1]===category&&label[2]===id&&
+    fieldKey(name)===(id===5401?"цвят":"материал")&&
+    parts.slice(1).some(part=>part.trim()===label[3])&&
+    !p.options?.some(o=>fieldKey(o.name)===fieldKey(name))&&
+    label[4].length===candidates.size&&label[4].every(x=>candidates.has(x))&&
+    values.includes(label[5])){
+   return {id,name,value:label[5],selected:[label[5]]};
   }
   const normalized=new Set(Array.from(candidates,canonical));
   const exact=Array.from(new Set(values.filter(x=>normalized.has(norm(x)))));
