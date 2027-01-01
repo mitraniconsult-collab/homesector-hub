@@ -46,7 +46,11 @@ const stages={
  attemptVerify:"повторно четене на последния опит",
  attemptChanged:"последният опит се е променил",
  queueHead:"проверка на версията в Blob API",
- queueVersion:"несъвпадение между прочетената версия и Blob API",
+ queueVersion:"липсва валидна версия от Blob API",
+ queuePath:"различен път в Blob API",
+ queueChanged:"версията на партидата се промени",
+ queueContent:"съдържанието на партидата се промени",
+ queueSize:"размерът на прочетената партида не съвпада",
  queueWrite:"условен запис на партидата"
 } as const;
 type Stage=keyof typeof stages;
@@ -72,13 +76,24 @@ async function snapshot<T>(path:string,stage:Stage){
   const b=await get(path,{access:"private",useCache:false});
   if(b?.statusCode!==200)throw new HoldError(stage,"Записът не е достъпен. ");
   if(!b.blob.etag)throw new HoldError(stage,"Липсва идентификатор на версията (ETag). ");
-  return {value:await new Response(b.stream).json() as T,etag:b.blob.etag};
+  const raw=await new Response(b.stream).text();
+  return {value:JSON.parse(raw) as T,etag:b.blob.etag,raw};
  });
+}
+
+// Blob API ETags are opaque. Compare API to API and HTTP to HTTP only.
+async function queueMeta(){
+ const m=await step("queueHead",()=>head(queue));
+ if(m.pathname!==queue)throw new HoldError("queuePath");
+ if(typeof m.etag!=="string"||!/^([!#-~]+|"[!#-~]+")$/.test(m.etag)||m.etag==="*")
+  throw new HoldError("queueVersion");
+ return m;
 }
 
 // Archive first. Only the conditional queue write completes the transition.
 export async function hold219(created:unknown,confirmation:unknown){
  if(confirmation!=="1752-HOLD-219-20270101")throw new HoldError("confirmation");
+ const initial=await queueMeta();
  const [q,a]=await Promise.all([snapshot<Batch>(queue,"queueRead"),snapshot<Attempt>(attempt,"attemptRead")]);
  const ready=holdWindow(q.value,a.value);
  if(created!==q.value.created)throw new HoldError("stale");
@@ -91,13 +106,12 @@ export async function hold219(created:unknown,confirmation:unknown){
  const saved=await snapshot<unknown>(archive,"archiveVerify");
  if(JSON.stringify(saved.value)!==payload)throw new HoldError("archiveMismatch");
  if((await snapshot<Attempt>(attempt,"attemptVerify")).etag!==a.etag)throw new HoldError("attemptChanged");
- // get() exposes an HTTP entity tag. Use the storage API's own ETag for
- // ifMatch only when both identify the same strong version. Never retry a CAS.
- const meta=await step("queueHead",()=>head(queue));
- const strong=(tag:string)=>/^[!#-~]+$/.test(tag)?tag:/^"([!#-~]+)"$/.exec(tag)?.[1];
- const version=strong(q.etag);
- if(!version||meta.pathname!==queue||!meta.etag||strong(meta.etag)!==version)
-  throw new HoldError("queueVersion");
+ const current=await snapshot<Batch>(queue,"queueRead");
+ const meta=await queueMeta();
+ if(initial.etag!==meta.etag||initial.size!==meta.size||
+    initial.uploadedAt.getTime()!==meta.uploadedAt.getTime())throw new HoldError("queueChanged");
+ if(current.etag!==q.etag||current.raw!==q.raw)throw new HoldError("queueContent");
+ if(Buffer.byteLength(q.raw,"utf8")!==meta.size)throw new HoldError("queueSize");
  const held={...q.value,items:[],until:0,hold219:{status:"unconfirmed",at:Date.now(),archive,attemptAt:a.value.time}};
  await step("queueWrite",()=>put(queue,JSON.stringify(held),{...opts,allowOverwrite:true,ifMatch:meta.etag}));
  return ready;
