@@ -5,7 +5,7 @@ import {categoryLabels} from "@/lib/emag/Categories";
 
 type Row={pnk?:string;marketTitle?:string;permission?:string;ean:string;sku:string;variant:string;title:string;brand:string;leaf:string;qty:number;match:string;category:string};
 type Checked={ean:string;variant:string;sku:string;category:string;units?:number;gross?:number;check:string;label?:string;attributes?:[number,string[]][];missing?:string[]};
-type Directory={rows:Row[];key:string;finish:number;parts:Record<string,Checked[]>};
+type Directory={plan?:Record<string,number>;rows:Row[];key:string;finish:number;parts:Record<string,Checked[]>};
 type PickBatch={positive?:boolean;receipt?:string;drafts?:boolean;key:string;finish:number;page:number;codes:string[]};
 async function request(data:object){
  const r=await fetch("/api/feeds/emag/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
@@ -47,6 +47,17 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  const wanted=new Set(requested);
  const n=Number(first);
  const candidates=all.filter(x=>x.state==="ok"&&x.qty===0&&x.v?.units===(positive?3:0)&&(!wanted.size||wanted.has(x.ean)));
+ const groups1752=Array.from({length:10},(_,i)=>all.filter(x=>dir?.plan?.[x.ean]===i+1&&x.match==="new"&&x.state==="ok"&&x.qty===0&&x.v?.units===3));
+ function selectPlan(i:number){
+  const batch=groups1752[i];
+  if(!dir||!batch.length||batch.length>200||busy)return;
+  setProof(null);setEans("");move(0);
+  if(Date.now()>=Math.min(dir.finish*1000+21600000,Date.parse("2027-01-08T00:00:00+02:00"))){
+    message("Сверката или потвърждението е изтекло. Проверете сроковете.");return;
+  }
+  setFirst(String(batch.length));setEans(batch.map(x=>x.ean).join("\n"));
+  message("Избрана група "+(i+1)+" · "+batch.length+" допустими. Сверете всички ID, EAN и SKU в eMAG преди пробата.");
+ }
  const issue=positive&&!wanted.size?"Въведете потвърдените EAN.":!Number.isInteger(n)||n<1||n>200?"Изберете между 1 и 200 реда.":
   wanted.size!==requested.length?"Списъкът съдържа дублирани EAN.":
   wanted.size&&requested.some(e=>!/^([0-9]{8}|[0-9]{12,14})$/.test(e))?"Проверете формата на EAN.":
@@ -93,6 +104,10 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  <label><input type="checkbox" checked={positive} disabled={busy} onChange={e=>{setPositive(e.target.checked);setDrafts(false);setEans("");setFirst("10");move(0);setProof(null)}}/> Потвърдени 3 бр. за 10 дни от различни категории</label>
  {mixed?<fieldset disabled={busy}>
  <legend>{positive?"Проверени нови продукти с 3 бр. за 10 дни · Shopify +25%":"Само проверени нови продукти с 0 бр. в Shopify и XML"}</legend>
+ {positive&&dir.plan&&<details><summary>План №1752 · 1 959 варианта извън първата проба</summary>
+ <p>Показани са само проверените нови варианти с потвърдени 3 бр. Изборът попълва EAN без подаване. Пропуснатите редове остават за сверка.</p>
+ {groups1752.map((batch,i)=><button key={i} type="button" className="btn" disabled={busy||!batch.length} onClick={()=>selectPlan(i)}>Група {i+1} · {batch.length} от {i===9?159:200}</button>)}
+ </details>}
  <label>Списък EAN {positive?"(задължителен)":"по избор"} <textarea value={eanText} onChange={e=>{setEans(e.target.value);setProof(null)}}/></label>
  <label>Първи редове по реда на каталога <input type="number" min={1} max={200} value={first} onChange={e=>{setFirst(e.target.value);setProof(null)}}/></label>
  <p>{positive?"Използвайте само потвърдени EAN.":"Празен списък включва всички допустими EAN до избрания брой."} Разделяйте кодовете с интервал, нов ред, запетая или точка и запетая.</p>
@@ -118,6 +133,11 @@ export default function Staging({locked,start}:{locked:boolean;start:(selection:
  {!mixed&&group==="ok"&&cat&&eligible.length>0&&<p>Позиции {from+1}–{from+ready.length} от {eligible.length}. При нова карта с потвърдено отсъствие на оферти и положително количество цената е Shopify +25%.{" "}
  <button className="btn" disabled={busy||!from} onClick={()=>move(from-limit)}>Предишни {limit}</button>{" "}
  <button className="btn" disabled={busy||from+limit>=eligible.length} onClick={()=>move(from+limit)}>Следващи {limit}</button></p>}
+ {positive&&ready.length>0&&<details><summary>Проверка за дублиране и категории · {ready.length} реда</summary>
+ <p>Преди импорт свържете в №1752 всеки код със същия номер и име. Проверете отново след запис.</p>
+ <ul>{[...new Set(ready.map(x=>x.category))].map(id=><li key={id}>{id} · {categoryLabels[id]} · {ready.filter(x=>x.category===id).length} реда</li>)}</ul>
+ <textarea readOnly aria-label="EAN, SKU и ID за проверка на чернови" value={ready.map(x=>[x.ean,x.sku,listingId(x.variant)].join("\t")).join("\n")}/>
+ </details>}
  {(mixed||group==="ok"&&cat)&&ready.length>0&&<><button className="btn" disabled={busy} onClick={preview}>Проба без подаване ({ready.length})</button>
  {proof?.selection===selection&&<><p>{proof.summary}</p><details><summary>Проверени данни и характеристики</summary>
  <p>EAN, SKU, ID, категория, име, вариант, бройки, срок, евроцентове с ДДС, характеристики за допълване в eMAG. Пробата не сменя текущия фийд.</p>
