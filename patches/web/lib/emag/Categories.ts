@@ -713,6 +713,49 @@ function reviewedCategory(vendor:string,leaf:string,title:string){
  const hits=reviewedPhrases.filter(([brandName,source,,phrases])=>brandName===vendor&&source===leaf&&phrases.includes(phrase));
  return hits.length===1?hits[0][2]:"";
 }
+// Strict fallback for reviewed BG rows only. Changed metadata must be reviewed again.
+const reviewedBgRows:Record<string,[string,string,string,string,string]>={
+ "3560231038892":["214404B", "atmosphera", "Storage Cabinets & Lockers", "Детски модул atmosphera Mix, 63.6×30×63.6 cm, MDF", "3241"],
+ "3560231063405":["190285", "5five", "Paper Towel Holders", "Стойка за кухненска хартия 5five Harmony, Акация, 32.7 cm", "3426"],
+ "3560231082130":["207391", "atmosphera", "Adjustable Bar Stools", "Барски стол atmosphera Ilsa, Регулируема височина, Хром", "2997"],
+ "3560231104290":["205658D", "atmosphera", "Acoustic Panels", "Декоративен акустичен стенен панел Colva, 240x60 cm, MDF", "2865"],
+ "3560231111861":["211735", "atmosphera", "Figurines", "Декоративна табела atmosphera Yogi, MDF, 36 cm", "1567"],
+ "3560231156541":["140091I", "atmosphera", "Lidded Storage Benches", "Пейка със съхранение табуретка atmosphera Lysandre, 76х38х38 cm, Сгъваема", "4324"],
+ "3560231169251":["146341A", "atmosphera", "Cloth Napkins", "Комплект 4 салфетки atmosphera, Шамбре", "1633"],
+ "3560231169275":["146341C", "atmosphera", "Cloth Napkins", "Комплект 4 салфетки atmosphera, Шамбре", "1633"],
+ "3560231183615":["215273", "atmosphera", "Figurines", "Централна декорация atmosphera Maia, MDF, Бяла, Ø40 cm", "1567"],
+ "3560231310523":["214909B", "atmosphera", "Figurines", "Декоративна лястовица atmosphera Devy, Керамика, 7 cm", "1567"],
+ "3560231320348":["222985", "atmosphera", "Figurines", "Централна декорация atmosphera Raquel, Златен метал, ø48 cm", "1567"],
+ "3560231330026":["213195A", "atmosphera", "Coffee Tables", "Холна масичка atmosphera Maya Totem, Метал", "1538"],
+ "3560231330057":["213195B", "atmosphera", "Coffee Tables", "Холна масичка atmosphera Maya Totem, Метал", "1538"],
+ "3560231330071":["213195C", "atmosphera", "Coffee Tables", "Холна масичка atmosphera Maya Totem, Метал", "1538"],
+ "3560231330934":["223901", "atmosphera", "Figurines", "Декоративна армиларна сфера atmosphera Nell, Алуминий, 59 cm", "1567"],
+ "3560231387693":["222052B", "Hesperide", "Canopy & Gazebo Accessories", "Комплект LED ленти за пергола Hesperide Evora", "3523"],
+ "3560231387723":["222052A", "Hesperide", "Canopy & Gazebo Accessories", "Комплект LED ленти за пергола Hesperide Evora", "3523"],
+ "3560231396480":["222067", "Hesperide", "Outdoor Living", "Подложка за столче Hesperide TUNDRO, Акрил", "3760"],
+ "3560231473105":["171256W", "Hesperide", "Outdoor Umbrellas & Sunshades", "Градински чадър Hesperide Manoa, Ø3 м, лаврово зелен", "1543"],
+ "3560231474270":["222067A", "Hesperide", "Outdoor Living", "Подложка за столче Hesperide TUNDRO, Акрил", "3760"],
+ "3560231474294":["222067B", "Hesperide", "Outdoor Living", "Подложка за столче Hesperide TUNDRO, Акрил", "3760"],
+ "3560231555290":["185968", "atmosphera", "Figurines", "Декоративна дървена буква atmosphera Rama, 11.5 cm", "1567"],
+ "3560232745126":["200803", "atmosphera", "Figurines", "Декоративна дума atmosphera The Floral Collection, Метал, Златиста, 7 cm", "1567"],
+ "3560232855634":["203002", "5five", "Tongs", "Щипка за буркани 5five Jarro, Стомана, Петрол", "1686"],
+ "3560232997433":["205658A", "atmosphera", "Acoustic Panels", "Декоративен акустичен стенен панел Colva, 240x60 cm, MDF", "2865"],
+ "3560233008800":["206539", "atmosphera", "Artificial Flowering Plants", "Декоративна композиция с лалета atmosphera Hector, Полиуретан, 29 cm", "3499"],
+ "3560233537591":["206466", "atmosphera", "Decorative Plaques", "Метална стенна декорация atmosphera Florine, 40 x 60 cm, Асорти", "1567"],
+ "3560233589132":["205658B", "atmosphera", "Acoustic Panels", "Декоративен акустичен стенен панел Colva, 240x60 cm, MDF", "2865"],
+ "3560233590022":["210314", "atmosphera", "Lighting Accessories", "Окачващ кабел за пендел Noe, 80 cm, Бежов", "3518"],
+ "3560233818584":["694518RB", "Feeric", "Holiday Ornaments", "Коледна украса Feeric, 11 топки, 3 cm", "3480"],
+ "3560233822208":["151358", "5five", "Spoon Rests", "Поставка за лъжица 5five, Бамбук, Бежова", "3615"],
+ "3560234467484":["100228A", "5five", "Spoon Rests", "Поставка за лъжица 5five Essentiels, Силикон", "3615"],
+ "3560238640623":["211975", "atmosphera", "Figurines", "Декоративна надпис буква atmosphera Love, Хартия, 60 cm, Бежов", "1567"],
+ "3560238719015":["694518B1", "Feeric", "Holiday Ornaments", "Коледна украса Feeric, 11 топки, 3 cm", "3480"],
+ "3560238915387":["141242", "atmosphera", "Figurines", "Декоративна дума atmosphera Lise, Дърво, 11.7 cm", "1567"],
+ "3560238970157":["694518S", "Feeric", "Holiday Ornaments", "Коледна украса Feeric, 11 топки, 3 cm", "3480"],
+ "3560239222583":["129677F", "Feeric", "Decorative Nutcrackers", "Лешникотрошачка Feeric, Коледна декорация, 106 cm, Синьо и червено", "3483"],
+ "3560239277149":["127121", "atmosphera", "Night Lights", "Нощна лампа за деца atmosphera, Метал, Push-up, 13 cm", "3417"],
+ "3560239510833":["694518A", "Feeric", "Holiday Ornaments", "Коледна украса Feeric, 11 топки, 3 cm", "3480"],
+ "3560239687368":["151085B", "5five", "Paper Towel Holders", "Стойка за кухненска ролка 5five, Метал и PVC, Сива", "3426"],
+};
 export function classify(v:{title:string;category?:string;ean?:string;sku?:string},vendor:string){
  const leaf=v.category?.split(" > ").pop()?.trim();
  const t=v.title.trim();
@@ -748,11 +791,15 @@ export function classify(v:{title:string;category?:string;ean?:string;sku?:strin
   if(pair&&pair[0]===v.sku&&pair[1]===t&&pair[2]===leaf)return pair[3];
   result.push(...additional.filter(([,categories,pattern])=>categories.includes(leaf)&&pattern.test(t)));
  }
- if(!result.length)return reviewedCategory(vendor,leaf,t);
+ if(!result.length){
+  const existing=reviewedCategory(vendor,leaf,t);
+  if(existing)return existing;
+  const row=reviewedBgRows[v.ean||""];
+  return row&&row[0]===v.sku&&row[1]===vendor&&row[2]===leaf&&row[3]===t?row[4]:"";
+ }
  if(result.length!==1)return "";
  const id=result[0][0];
  if(id==="1569"&&/LED|електри|батери|поставка|свещник/i.test(t))return "";
  if(id==="1538"&&/градинск/i.test(t))return "";
  return id;
 }
-
