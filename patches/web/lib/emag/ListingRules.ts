@@ -266,6 +266,8 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    if(terms.handlingDays!==(b.handlingDays??1)||!Number.isSafeInteger(b.units)||terms.units>b.units||
       (terms.handlingDays===10&&(b.units!==terms.units||b.version!==2)))throw Error("commercial");
    if(gross!==b.gross||!v.taxable||Math.round(net*6/5)!==gross||!(Number(v.cost)>0&&net*0.75>Number(v.cost)*100))throw Error("commercial");
+   // #1752 sellable stock: require >=30% before commission using the XML net price in 0.0001 EUR.
+   if(terms.units>0&&Number(v.cost)>Math.round(net*100)*7/100000)throw Error("commercial");
    const description=descriptionFor(v);
    if(new URL(v.web).origin!=="https://homesector.bg"||!v.images.length||!v.images.slice(0,2).every(u=>new URL(u).origin==="https://cdn.shopify.com"||!!u&&u===officialPhoto(v))||!description.replace(/<[^>]*>|&nbsp;/gi," ").trim()||/<(script|iframe|form|style)\b/i.test(description))throw Error("content");
    const web=new URL(v.web);
