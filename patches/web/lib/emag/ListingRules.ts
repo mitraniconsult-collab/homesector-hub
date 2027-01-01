@@ -259,7 +259,17 @@ export function listings(registry:Offer[],items:Item[],batch=reviewed){
    const olia:Record<string,string>={"53094796230923":"103134H","53094796067083":"103133","53094796198155":"103134G","53094796132619":"103134","53094796329227":"103136","53094796099851":"103134B"};
    const name=olia[v.variant]===v.sku&&v.title==="Свещ без аромат atmosphera Olia, Топка, Диаметър 1"?v.title.replace(", Диаметър 1",""):v.title;
    const m=mirrorSpec(v);
-   const title=(m?name.replace(m.from+" cm",m.to+" см"):name)+(label?", "+label:"");
+   // #1752 only. The shared Lise title describes the beige variant. Retain the verified variant colour once.
+   const liseColour:Record<string,string>={
+     "3560231005221:52383117082891:213342A":"Цвят Сив",
+     "3560231005238:52383117017355:213342B":"Цвят Бежов",
+     "3560231005252:52383117050123:213342C":"Цвят Зелен"
+   };
+   const lise=liseColour[[v.ean,v.variant,v.sku].join(":")];
+   const shared=lise&&name==="Кош за пране 5five Lise, Бежов, 33x33x53 cm";
+   if(shared&&label!==lise)throw Error("option");
+   const base=shared?name.replace(", Бежов,",","):name;
+   const title=(m?base.replace(m.from+" cm",m.to+" см"):base)+(label?", "+label:"");
    if(title.length>255)throw Error("longTitle");
    const gross=cents(v.gross),rounded=Math.round(gross*5/6),net=Math.round(rounded*6/5)===gross?rounded:Math.round(gross*500/6)/100;
    const terms=draftTerms(v);
