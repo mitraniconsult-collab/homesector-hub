@@ -1,5 +1,5 @@
 import {hold219,holdWindow} from "@/lib/emag/Hold219";
-import {createHash} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
 import {read,save} from "@/lib/emag/LiveService";
 import {hasMarginFloor} from "@/lib/emag/ListingRules";
 import {classify} from "@/lib/emag/Categories";
@@ -38,8 +38,10 @@ export async function GET(){
 }
 export async function POST(req:Request){
  try{
- const {action,codes,approved,finish,page=0,key,drafts=false}=await req.json();
+ const {action,codes,approved,finish,page=0,key,drafts=false,positive=false,receipt}=await req.json();
  const size=200;
+ if(typeof positive!=="boolean"||positive&&(drafts||!["preflight","staged"].includes(action)||!Array.isArray(codes)||!codes.length||codes.length>size))
+  return out({error:"До 200 потвърдени продукта без смесване с чернови."},422);
  if(!Number.isSafeInteger(page)||page<0||page>10000)return out({error:"Страница"},422);
  if(action==="hold219"){
   try{
@@ -138,7 +140,7 @@ export async function POST(req:Request){
   for(const v of selected)quotes.set(v.ean,s.finished*1000+21600000);
   // Use the same feed SKU, image and gross transformations as staging.
   // Draft inspection also returns incomplete rows, which must be rejected below.
-  const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true,quotes);
+  const x=await inspect(selected.map(v=>v.ean),undefined,false,false,true,quotes,positive);
   const verified=new Map<string,string>();
   for(const entry of x.entries){
    const fields=entry.details?.fields;
@@ -163,17 +165,43 @@ export async function POST(req:Request){
    return out({error:"За над 200 се допускат само потвърдени 3 бр. за 10 дни в една категория."},409);
   if(drafts&&(!saved||items.length>size||items.some(b=>b.units!==0||b.handlingDays!==10)||selected.some(v=>v.qty!==0)))
    return out({error:"Допустими са до 200 проверени чернови с 0 бр. и срок 10 дни."},409);
-  if(saved&&!drafts&&new Set(items.map(b=>b.category)).size>1)
-   return out({error:"Различни категории са разрешени само за проверени чернови с 0 бр. и срок 10 дни."},409);
+  let token:string|undefined;
+  const quoteUntil=s.finished*1000+21600000;
+  if(positive){
+   const quoted=items.map(b=>b as typeof b&{positive?:boolean;catalogQuote?:{baseCents:number;until:number}});
+   if(!saved||!x.xml||selected.some(v=>v.qty!==0)||quoted.some(b=>{
+    const q=b.catalogQuote;
+    return !b.positive||b.units!==3||b.handlingDays!==10||!q||!Number.isSafeInteger(q.baseCents)||q.baseCents<=0||
+     q.until!==quoteUntil||q.until<=Date.now()||b.gross!==Math.round(q.baseCents*5/4);
+   }))return out({error:"Невалидна цена, срок или количество за потвърдената партида."},409);
+   for(const field of ["ean","sku","variant","id"] as const){
+    const unique=new Set(items.map(b=>b[field]?.trim().toUpperCase()));
+    if(unique.size!==items.length||unique.has("")||items.some(b=>!b[field]))return out({error:"Дублиран или липсващ идентификатор."},409);
+   }
+   // Only the latest successful preview can authorize these exact XML bytes and reviewed attributes.
+   const digest=createHash("sha256").update(JSON.stringify([key,finish,codes,x.stamp,items,[...verified],x.xml])).digest("hex");
+   const slot="listing-confirmed-preflight";
+   if(dry){
+    token=randomUUID();
+    await save(slot,{token,digest,until:Math.min(quoteUntil,Date.now()+30*60000)});
+   }else{
+    const proof=await read<{token:string;digest:string;until:number}>(slot);
+    if(!proof||!receipt||receipt!==proof.token||proof.digest!==digest||!Number.isSafeInteger(proof.until)||proof.until<=Date.now())
+     return out({error:"Изтекла или различна проба. Повторете проверката."},409);
+   }
+  }
+  if(saved&&!drafts&&!positive&&new Set(items.map(b=>b.category)).size>1)
+   return out({error:"За различни категории изберете режим за чернови или потвърдени 3 бр. за 10 дни."},409);
   if(dry){
    if(!x.xml)return out({error:"Липсва XML."},409);
-   return out({count:items.length,bytes:new TextEncoder().encode(x.xml).length,zero:items.filter(b=>b.units===0).length,
+   return out({receipt:token,count:items.length,bytes:new TextEncoder().encode(x.xml).length,zero:items.filter(b=>b.units===0).length,
     rows:items.map((b,i)=>[b.ean,b.sku,b.id,b.category,b.phrase,b.option,b.units,b.handlingDays,b.gross,
      x.entries[i].details?.fields?.map(f=>[f.id,f.name,f.value])])});
   }
   const latest=await read<Batch>("listing-queue");
   if(latest?.until||latest?.created!==prev?.created)return out({error:"Променена партида."},409);
-  const created=Date.now(),until=created+4*3600000;
+  const created=Date.now(),until=positive?Math.min(created+4*3600000,quoteUntil):created+4*3600000;
+  if(until<=created)return out({error:"Изтекла сверка с eMAG."},409);
   await save("listing-queue",{lastImport:prev?.lastImport,created,until,stamp:x.stamp,items,reserved:[...x.reserved,...items]});
   return out({count:items.length,until});
  }
